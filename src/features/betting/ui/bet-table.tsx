@@ -36,10 +36,12 @@ interface Entry {
 // 出馬表の行。馬番が確定していない出走馬は行にしないため horseNumber が必ず入る
 type NumberedEntry = Entry & { horseNumber: number };
 
+type OddsDelta = 'up' | 'down';
+
 // 単勝オッズの1セル。文字色は通常のまま、SSE 更新で値が変化したときだけ
 // 上昇は緑、下降は赤から本来の文字色へ減衰点灯する。
 // version を key にして更新イベントごとにアニメーションを最初から再生する
-function OddsValue({ value, delta, version }: { value: string; delta?: 'up' | 'down' | undefined; version: number }) {
+function OddsValue({ value, delta, version }: { value: string; delta?: OddsDelta | undefined; version: number }) {
   return (
     <span key={version} className={cn(delta === 'up' && 'animate-odds-up', delta === 'down' && 'animate-odds-down')}>
       {value}
@@ -81,9 +83,65 @@ function entryRowClass(entry: Entry): string {
 }
 
 /**
+ * 狭い画面で馬名の下に置く 2 段目。性齢・オッズ・人気を「牡5 単5.0 複1.5-1.6 3人気」の形で並べる。
+ * 列見出しを持たないので、オッズの値に「単」「複」を付けて単独で読めるようにする。
+ * まだ買われていない馬の値は出さず、行をまたいで見比べられるように幅だけ残す。
+ * 高さも固定し、オッズが付いた瞬間に下の行が動かないようにする。
+ */
+function HorseSummaryLine({
+  horseNumber,
+  genderAge,
+  odds,
+  delta,
+  version,
+  showPlaceOdds,
+}: {
+  horseNumber: number;
+  genderAge: string;
+  odds: ReturnType<typeof useRaceOddsData>['odds'];
+  delta: OddsDelta | undefined;
+  version: number;
+  showPlaceOdds: boolean;
+}) {
+  const key = String(horseNumber);
+  const winOdds = odds?.winOdds?.[key];
+  const placeOdds = odds?.placeOdds?.[key];
+  const popularity = odds?.winPopularity?.[key];
+
+  return (
+    <span className="mt-0.5 flex min-h-6 flex-wrap items-center gap-x-1.5 whitespace-nowrap tabular-nums sm:hidden">
+      <Badge variant="gender" label={genderAge} className="min-w-7 justify-center px-0.5 py-0 text-xs font-semibold" />
+      <span className="min-w-13">
+        {winOdds !== undefined && (
+          <>
+            <span className="text-text-sub font-normal">単</span>
+            <OddsValue value={winOdds.toFixed(1)} delta={delta} version={version} />
+          </>
+        )}
+      </span>
+      {showPlaceOdds && (
+        <span className="min-w-20">
+          {placeOdds && (
+            <>
+              <span className="text-text-sub font-normal">複</span>
+              {formatPlaceOdds(placeOdds, false)}
+            </>
+          )}
+        </span>
+      )}
+      {popularity !== undefined && (
+        <span className="font-normal">
+          <Popularity rank={popularity} isScratched={false} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
  * 馬番・馬名・性齢・オッズ・人気のセル。枠連とそれ以外の出馬表で共有する。
  * 狭い画面では性齢から人気までの列を畳み、馬名の下の 2 段目へ並べる。横スクロールなしで選択列まで見せるため。
- * 2 段目の並びは HorseSubHeading と揃える。showPlaceOdds は 2 段目に複勝オッズも出すかどうかで、列の側には影響しない。
+ * showPlaceOdds は 2 段目に複勝オッズも出すかどうかで、列の側には影響しない。
  */
 function HorseCells({
   entry,
@@ -94,7 +152,7 @@ function HorseCells({
 }: {
   entry: NumberedEntry;
   odds: ReturnType<typeof useRaceOddsData>['odds'];
-  delta: 'up' | 'down' | undefined;
+  delta: OddsDelta | undefined;
   version: number;
   showPlaceOdds: boolean;
 }) {
@@ -120,12 +178,14 @@ function HorseCells({
           </span>
         )}
         {!isScratched && (
-          <span className="flex flex-wrap items-center gap-x-1.5 tabular-nums sm:hidden">
-            <span className="text-text-sub w-6 font-normal">{genderAge}</span>
-            <span className="min-w-11 text-right">{winOdds}</span>
-            {showPlaceOdds && <span className="min-w-20 text-right whitespace-nowrap">{placeOdds}</span>}
-            <span className="font-normal whitespace-nowrap">{popularity}</span>
-          </span>
+          <HorseSummaryLine
+            horseNumber={entry.horseNumber}
+            genderAge={genderAge}
+            odds={odds}
+            delta={delta}
+            version={version}
+            showPlaceOdds={showPlaceOdds}
+          />
         )}
       </td>
       <td className="hidden px-2 py-2 text-center sm:table-cell">
@@ -139,16 +199,6 @@ function HorseCells({
         {popularity}
       </td>
     </>
-  );
-}
-
-/** 狭い画面で馬名の見出しの下に出す、2 段目の項目名。HorseCells の 2 段目と同じ並びにする。 */
-function HorseSubHeading({ showPlaceOdds }: { showPlaceOdds: boolean }) {
-  return (
-    <span className="text-text-sub flex items-center font-normal whitespace-normal sm:hidden">
-      性齢・単勝・{showPlaceOdds && '複勝・'}人気
-      <PopularityHelp />
-    </span>
   );
 }
 
@@ -545,10 +595,7 @@ export function BetTable({
             <th className="px-1 py-2 text-center text-sm font-semibold whitespace-nowrap sm:px-2">
               <span className="hidden sm:inline">馬</span>番
             </th>
-            <th className="px-1 py-2 text-sm font-semibold whitespace-nowrap sm:px-2">
-              馬名
-              <HorseSubHeading showPlaceOdds={showPlaceOdds} />
-            </th>
+            <th className="px-1 py-2 text-sm font-semibold whitespace-nowrap sm:px-2">馬名</th>
             <th className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap sm:table-cell">性齢</th>
             <th className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap sm:table-cell">
               単勝オッズ
