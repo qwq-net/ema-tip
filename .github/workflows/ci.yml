@@ -142,8 +142,14 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # Discord の ID が空だと Auth.js が応答の判定より先に例外を出し、auth-callback.spec.ts が失敗する
       - name: Create env file
-        run: printf 'AUTH_SECRET=dummy-ci-secret\nNEXTAUTH_URL=http://localhost:3000\n' > .env
+        run: |
+          printf '%s\n' \
+            'AUTH_SECRET=dummy-ci-secret' \
+            'NEXTAUTH_URL=http://localhost:3000' \
+            'AUTH_DISCORD_ID=dummy-ci-discord-id' \
+            'AUTH_DISCORD_SECRET=dummy-ci-discord-secret' > .env
 
       - name: Start services
         run: docker compose up -d app db redis
