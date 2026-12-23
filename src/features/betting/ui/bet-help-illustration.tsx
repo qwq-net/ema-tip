@@ -6,11 +6,12 @@ import { cn } from '@/shared/utils/cn';
 import { Fragment } from 'react';
 
 // 全部の買い方で同じレース結果を使い、当たりの違いだけが変わって見えるようにする。
-// 16 頭立ての馬番と枠番の組で、枠連を枠番で当てることが伝わるように両者が違う番号の馬を選んでいる
+// 16 頭立ての馬番と枠番の組。1着より2着の番号を小さくして、順不同なら 4-5、着順どおりなら 5→4 と並びが変わるようにする。
+// 枠連で使う1着と2着は、馬番と枠番に同じ数字が出ない馬を選んでいる
 const FINISHERS = [
   { horseNumber: 5, bracketNumber: 3 },
+  { horseNumber: 4, bracketNumber: 2 },
   { horseNumber: 10, bracketNumber: 5 },
-  { horseNumber: 15, bracketNumber: 8 },
 ] as const satisfies readonly Finisher[];
 
 interface Scene {
@@ -24,9 +25,9 @@ interface Scene {
 const SINGLE_SCENE: Scene = {
   runners: [{ x: 20, y: 51, scale: 1.04 }],
   others: [
-    { x: 178, y: 39, scale: 0.7 },
-    { x: 276, y: 45, scale: 0.74 },
-    { x: 212, y: 74, scale: 0.8 },
+    { x: 172, y: 39, scale: 0.7 },
+    { x: 288, y: 41, scale: 0.72 },
+    { x: 241, y: 74, scale: 0.8 },
   ],
   goalX: 166,
 };
@@ -37,7 +38,7 @@ const PAIR_SCENE: Scene = {
     { x: 112, y: 49, scale: 0.9 },
   ],
   others: [
-    { x: 254, y: 39, scale: 0.7 },
+    { x: 288, y: 39, scale: 0.7 },
     { x: 238, y: 75, scale: 0.78 },
   ],
   goalX: 232,
@@ -49,7 +50,7 @@ const TRIO_SCENE: Scene = {
     { x: 94, y: 51, scale: 0.8 },
     { x: 212, y: 68, scale: 0.8 },
   ],
-  others: [{ x: 280, y: 38, scale: 0.66 }],
+  others: [{ x: 286, y: 38, scale: 0.66 }],
   goalX: 200,
 };
 
@@ -177,16 +178,27 @@ function WinningCombinations({ betType }: { betType: BetType }) {
   );
 }
 
-/** 応援の当たり。1着の馬では単勝と複勝の両方が当たることを、券種の名前を付けて示す。 */
+/** 応援の当たり。1着なら単勝と複勝の両方、2着と3着なら複勝だけが当たることを、着順ごとの行に分けて示す。 */
 function SupportWinnings() {
   const [winner] = FINISHERS;
+  const rows = [
+    { condition: '1着なら', betTypes: toBetTypes(SUPPORT_PURCHASE) },
+    { condition: '2・3着なら', betTypes: [BET_TYPES.PLACE] },
+  ];
   return (
-    <span className="flex items-center gap-1">
-      {toBetTypes(SUPPORT_PURCHASE).map((betType, index) => (
-        <Fragment key={betType}>
-          {index > 0 && <span className="text-text-sub">と</span>}
-          <span className="text-text-main font-semibold">{BET_TYPE_LABELS[betType]}</span>
-          <NumberChip number={winner.horseNumber} isBracket={false} />
+    <span className="grid grid-cols-[auto_auto] items-center gap-x-3 gap-y-1.5">
+      {rows.map(({ condition, betTypes }) => (
+        <Fragment key={condition}>
+          <span className="text-text-sub text-right">{condition}</span>
+          <span className="flex items-center gap-1">
+            {betTypes.map((betType, index) => (
+              <Fragment key={betType}>
+                {index > 0 && <span className="text-text-sub">と</span>}
+                <span className="text-text-main font-semibold">{BET_TYPE_LABELS[betType]}</span>
+                <NumberChip number={winner.horseNumber} isBracket={false} />
+              </Fragment>
+            ))}
+          </span>
         </Fragment>
       ))}
     </span>
@@ -235,7 +247,7 @@ export function BetHelpIllustration({ purchaseType }: { purchaseType: PurchaseTy
         ))}
       </svg>
       <figcaption className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 bg-gray-50 px-2 py-2.5 text-sm">
-        <span className="text-text-sub">この場合の当たり</span>
+        {purchaseType !== SUPPORT_PURCHASE && <span className="text-text-sub">この場合の当たり</span>}
         {purchaseType === SUPPORT_PURCHASE ? <SupportWinnings /> : <WinningCombinations betType={purchaseType} />}
       </figcaption>
     </figure>

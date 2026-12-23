@@ -85,8 +85,10 @@ test('登録から購入、切断を挟んだ結果確認まで iPhone で操作
     const help = page.getByRole('dialog', { name: '買い方ヘルプ' });
     const boxDescription = help.getByText('選んだ馬の組み合わせをすべて買います');
     await expect(help.getByRole('button', { name: 'ワイド', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    // ワイドは当たりの数が最も多く、説明が縦に最も長くなる
+    // 縦に長くなるのは、当たりの数が最も多いワイドと、枠の補足が付く枠連の 2 つ
     await expectFullyInViewport(boxDescription);
+    await help.getByRole('button', { name: '枠連', exact: true }).tap();
+    await expectFullyInViewport(help.getByText('選んだ枠の組み合わせをすべて買います'));
 
     // 通常とボックスの説明は、その切り替えが使える券種だけに出す。高さが変わってもボタンは動かさない
     const winButton = help.getByRole('button', { name: '単勝', exact: true });
