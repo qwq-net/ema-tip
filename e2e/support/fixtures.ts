@@ -112,6 +112,42 @@ export async function cleanupFixtures() {
   }
 }
 
+// 払戻確定後の DB の状態だけを作り、SSE の通知は流さない。
+// 通知を受け取れなかった利用者が、復帰後の取り直しで結果にたどり着けるかを検証するために使う。
+// 払戻は全券種ぶん入れ、結果モーダルが最も縦に長くなる状態にする
+export async function finalizeRaceSilently(raceId: string) {
+  const sql = createSql();
+  try {
+    const results = [
+      { type: 'win', numbers: [[1]] },
+      { type: 'place', numbers: [[1], [2], [3]] },
+      { type: 'bracket_quinella', numbers: [[1, 2]] },
+      { type: 'quinella', numbers: [[1, 2]] },
+      {
+        type: 'wide',
+        numbers: [
+          [1, 2],
+          [1, 3],
+          [2, 3],
+        ],
+      },
+      { type: 'exacta', numbers: [[1, 2]] },
+      { type: 'trio', numbers: [[1, 2, 3]] },
+      { type: 'trifecta', numbers: [[1, 2, 3]] },
+    ];
+    for (const { type, numbers } of results) {
+      const combinations = numbers.map((n) => ({ numbers: n, payout: 1_234_560, guaranteed: true }));
+      await sql`
+        INSERT INTO payout_result (race_id, type, combinations)
+        VALUES (${raceId}, ${type}, ${sql.json(combinations)})
+      `;
+    }
+    await sql`UPDATE race_instance SET status = 'FINALIZED', finalized_at = now() WHERE id = ${raceId}`;
+  } finally {
+    await sql.end();
+  }
+}
+
 // 指定利用者のウォレット残高と、対象レースのベット一覧を DB で直接検証する。
 // UI の表示揺れに依存せず、金額の正しさはここで担保する。
 // 表示名は重複しうるため利用者はログインIDで特定する。

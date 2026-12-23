@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { splitGraphemes } from '../src/shared/utils/graphemes';
 import { cleanupFixtures, E2E, fetchSettlementState, setupFixtures, type Fixtures } from './support/fixtures';
+import { joinEvent, signupGuest, typeEmojiPassword } from './support/guest';
 import { saveAndExpectToast } from './support/toast';
 
 /**
@@ -20,41 +20,6 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await cleanupFixtures();
 });
-
-// 絵文字キーパッドでパスワードを入力する。E2E.password と同じ内容を打つ
-async function typeEmojiPassword(page: Page) {
-  for (const emoji of splitGraphemes(E2E.password)) {
-    await page.getByRole('button', { name: `${emoji} を入力` }).click();
-  }
-}
-
-// ゲストコードで登録し、続く表示名の設定を済ませて mypage へ到達するまで。
-// 登録直後はオンボーディング未完了なので、名前を決めるまで mypage には入れない
-async function signupGuest(page: Page, loginId: string, name: string) {
-  await page.goto('/signup/guest');
-  await page.locator('#code').fill(E2E.guestCode);
-  await page.locator('#loginId').fill(loginId);
-  await typeEmojiPassword(page);
-  await page.getByRole('button', { name: '登録して参加' }).click();
-  await page.waitForURL('**/onboarding/name-change', { timeout: 30_000 });
-  await page.locator('#name').fill(name);
-  await page.getByRole('button', { name: '登録', exact: true }).click();
-  await page.waitForURL('**/mypage', { timeout: 30_000 });
-}
-
-// イベントに参加して軍資金を受け取る。
-// カードは見出しと参加ボタンを両方持つ最も内側の div。参加後はボタンの文言が参加済みへ変わるため、
-// 参加する だけで絞ると開催中イベントがこれ 1 件だけの環境でカードを見失う
-async function joinEvent(page: Page) {
-  await page.goto('/mypage/claim');
-  const card = page
-    .locator('div')
-    .filter({ has: page.getByRole('heading', { name: E2E.eventName }) })
-    .filter({ has: page.getByRole('button', { name: /参加する|参加済み/ }) })
-    .last();
-  await card.getByRole('button', { name: '参加する' }).click();
-  await expect(card.getByRole('button', { name: '参加済み' })).toBeVisible();
-}
 
 // 指定馬番の単勝を 100 円買い、トーストと残高減算を確認する。
 // オッズ更新は SSE で届く。購読が確立する前に買うと通知が捨てられて人気表示が出ないため、
@@ -91,7 +56,8 @@ test('2 人のゲスト登録から払戻確定までの一本道', async ({ bro
   await test.step('太郎が馬番1の単勝を100円購入', async () => {
     await buyWin(userPage, 1, fx.horse1Name, E2E.distributeAmount);
     // 唯一のベットなので馬番1が1番人気になる。SSE経由のオッズ更新で人気表示が届くことも兼ねて検証する
-    await expect(userPage.getByText('1人気')).toBeVisible();
+    // 狭い画面用の表示も DOM にあるため、見えている方に絞る
+    await expect(userPage.getByText('1人気').filter({ visible: true })).toBeVisible();
   });
 
   await test.step('次郎が同じコードで登録して参加し、馬番2の単勝を100円購入', async () => {

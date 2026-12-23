@@ -1,4 +1,4 @@
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 // E2E は app / db / redis からなる起動済みの docker compose 環境へ外から接続する。
 // ブラウザはリポジトリの node_modules ではなく Playwright 公式イメージ側のものを使うため、
@@ -17,5 +17,9 @@ export default defineConfig({
     locale: 'ja-JP',
     trace: 'retain-on-failure',
   },
-  projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' }, testIgnore: 'iphone.spec.ts' },
+    // iPhone の表示は Safari と同じ WebKit で確かめる。画面サイズは Safari のツールバーを除いた範囲になる
+    { name: 'iphone', use: { ...devices['iPhone 15'] }, testMatch: 'iphone.spec.ts' },
+  ],
 });
