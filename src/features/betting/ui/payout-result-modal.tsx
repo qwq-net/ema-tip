@@ -45,7 +45,7 @@ export function PayoutResultModal({ raceName, raceDate, results, open, onOpenCha
         className="flex max-w-4xl flex-col gap-0 overflow-hidden border-gray-700 bg-black p-0 shadow-2xl"
         closeClassName="text-gray-300 hover:bg-white/10 hover:text-white"
       >
-        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 bg-linear-to-b from-blue-900 to-blue-950 px-4 py-3 pr-12 text-white sm:px-6">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 bg-linear-to-b from-blue-900 to-blue-950 py-3 pr-12 pl-4 text-white sm:pl-6">
           <div className="flex items-end gap-4">
             <DialogTitle asChild>
               <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
