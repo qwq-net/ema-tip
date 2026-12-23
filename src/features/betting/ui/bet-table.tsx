@@ -484,7 +484,9 @@ export function BetTable({
       )}
       {!isClosed && remainingMs !== null && (
         <Alert variant="warning" icon={Clock} role="timer" className="tabular-nums">
-          締切まで残り {formatRemainingTime(remainingMs)}
+          {/* 残り秒はサーバーの描画時と端末の表示時でずれる。不一致のまま扱うと画面全体が作り直されるため、
+              ここだけ許容する。表示は次の 1 秒で端末の時刻に合う */}
+          <span suppressHydrationWarning>締切まで残り {formatRemainingTime(remainingMs)}</span>
         </Alert>
       )}
       <OddsPendingAlert fixedOddsMode={fixedOddsMode} odds={odds} />
