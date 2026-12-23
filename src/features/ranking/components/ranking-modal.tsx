@@ -18,7 +18,7 @@ export function RankingModal({ eventName, children }: { eventName: string; child
 
   return (
     <Dialog open={true} onOpenChange={(open) => !open && onDismiss()}>
-      <DialogContent className="flex max-h-[90vh] max-w-2xl flex-col gap-0 overflow-hidden p-0">
+      <DialogContent className="flex max-w-2xl flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="border-b border-gray-100 px-6 pt-6 pr-12 pb-4">
           <DialogTitle>イベントランキング</DialogTitle>
           <p className="text-text-sub text-sm">{eventName}</p>

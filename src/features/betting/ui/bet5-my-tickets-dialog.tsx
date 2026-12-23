@@ -68,7 +68,7 @@ export function Bet5MyTicketsDialog({ tickets, races }: Bet5MyTicketsDialogProps
           </span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>購入済みのBET5投票</DialogTitle>
           <DialogDescription>このイベントであなたが購入したBET5チケットの一覧です。</DialogDescription>

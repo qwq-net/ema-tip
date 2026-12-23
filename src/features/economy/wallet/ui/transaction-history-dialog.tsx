@@ -56,7 +56,7 @@ export function TransactionHistoryDialog({ walletId, eventName, open, onOpenChan
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[80vh] min-h-[50vh] flex-col gap-0 p-0">
+      <DialogContent className="flex max-h-[80dvh] min-h-[50dvh] flex-col gap-0 overflow-hidden p-0">
         <DialogHeader className="border-b border-gray-100 p-4">
           <DialogTitle>取引履歴</DialogTitle>
           <DialogDescription>{eventName}</DialogDescription>
