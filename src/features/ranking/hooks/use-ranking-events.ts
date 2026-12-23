@@ -37,6 +37,9 @@ export function useRankingEvents({ eventId }: UseRankingEventsProps) {
   const { connectionStatus } = useSSE({
     url: '/api/events/race-status',
     onMessage: handleMessage,
+    onReconnect: () => {
+      router.refresh();
+    },
   });
 
   return { connectionStatus };

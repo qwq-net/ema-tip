@@ -21,20 +21,30 @@ export function formatRemainingTime(ms: number): string {
   return `${minutes}:${paddedSeconds}`;
 }
 
+/** 受付が終わっているかどうか。受付中の状態でも、締切時刻を過ぎていれば終わったものとして扱う。 */
+export function isRaceClosed(status: string, closingAt: string | null): boolean {
+  return status !== 'SCHEDULED' || (closingAt !== null && new Date(closingAt).getTime() - Date.now() <= 0);
+}
+
 /**
  * 締切時刻のカウントダウンで受付終了状態と残り時間を管理する。
  * closingAt は SSE の RACE_TIMER_SET / RACE_REOPENED を受けた側が setClosingAt で更新する。
+ * 画面の取り直しで渡された値が変わったときも、受付終了状態と締切時刻をその値へ合わせる。
  * remainingMs は締切未設定または受付終了時は null。
  */
 export function useRaceTimer({ initialStatus, closingAt: initialClosingAt }: UseRaceTimerProps) {
   // 締切を過ぎたレースを開いたときに 1 秒だけ残り時間が出ないよう、初回描画で判定します
-  const [isClosed, setIsClosed] = useState(
-    () =>
-      initialStatus !== 'SCHEDULED' ||
-      (initialClosingAt !== null && new Date(initialClosingAt).getTime() - Date.now() <= 0)
-  );
+  const [isClosed, setIsClosed] = useState(() => isRaceClosed(initialStatus, initialClosingAt));
   const [closingAt, setClosingAt] = useState(initialClosingAt);
   const [now, setNow] = useState(() => Date.now());
+
+  // SSE が切れている間の締切や受付再開は通知が届かず、復帰後の取り直しだけが反映の経路になる
+  const [synced, setSynced] = useState({ status: initialStatus, closingAt: initialClosingAt });
+  if (synced.status !== initialStatus || synced.closingAt !== initialClosingAt) {
+    setSynced({ status: initialStatus, closingAt: initialClosingAt });
+    setIsClosed(isRaceClosed(initialStatus, initialClosingAt));
+    setClosingAt(initialClosingAt);
+  }
 
   useEffect(() => {
     if (!closingAt || isClosed) return;

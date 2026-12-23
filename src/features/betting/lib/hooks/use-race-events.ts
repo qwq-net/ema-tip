@@ -126,6 +126,9 @@ export function useRaceEvents({
   const { connectionStatus } = useSSE({
     url: '/api/events/race-status',
     onMessage: handleMessage,
+    onReconnect: () => {
+      router.refresh();
+    },
     disabled: isFinalized,
   });
 

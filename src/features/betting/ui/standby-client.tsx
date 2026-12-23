@@ -3,6 +3,7 @@
 import { getDisplayStatus } from '@/entities/race/lib/status';
 import { RaceMetaRow } from '@/entities/race/ui/race-meta-row';
 import { RaceNumberChip } from '@/entities/race/ui/race-number-chip';
+import { isRaceClosed } from '@/features/betting/hooks/use-race-timer';
 import { useRaceEvents } from '@/features/betting/lib/hooks/use-race-events';
 import type { PayoutResult } from '@/features/betting/lib/hooks/use-race-results';
 import { useRaceResults } from '@/features/betting/lib/hooks/use-race-results';
@@ -23,6 +24,11 @@ import { type ComponentProps, useCallback, useState } from 'react';
 function toBaseStatus(isFinalized: boolean, isClosed: boolean): RaceStatus {
   if (isFinalized) return 'FINALIZED';
   return isClosed ? 'CLOSED' : 'SCHEDULED';
+}
+
+/** 画面を開いた時点か取り直した時点で、受付が終わっているかどうか。 */
+function isRaceClosedOnServer(race: { status: string; closingAt: Date | null }): boolean {
+  return isRaceClosed(race.status, race.closingAt ? race.closingAt.toISOString() : null);
 }
 
 interface RankingCardProps {
@@ -143,8 +149,8 @@ interface StandbyClientProps {
     distance: number;
     status: string;
   };
-  initialResults?: PayoutResult[];
-  initialRanking?: { finishPosition: number; horseNumber: number; bracketNumber: number; horseName: string }[];
+  initialResults: PayoutResult[];
+  initialRanking: { finishPosition: number; horseNumber: number; bracketNumber: number; horseName: string }[];
   isFinalized: boolean;
   ticketGroups: ComponentProps<typeof PurchasedTicketList>['ticketGroups'];
   fixedOddsMode: boolean;
@@ -157,8 +163,8 @@ interface StandbyClientProps {
  */
 export function StandbyClient({
   race,
-  initialResults = [],
-  initialRanking = [],
+  initialResults,
+  initialRanking,
   isFinalized: initialIsFinalized,
   ticketGroups,
   fixedOddsMode,
@@ -166,13 +172,18 @@ export function StandbyClient({
 }: StandbyClientProps) {
   const hasTickets = ticketGroups.length > 0;
   const [showModal, setShowModal] = useState(false);
-  const [isClosed, setIsClosed] = useState(() => {
-    if (initialIsFinalized) return true;
-    if (race.status === 'CLOSED') return true;
-    if (!race.closingAt) return false;
-    return new Date(race.closingAt) < new Date();
-  });
+  const [isClosed, setIsClosed] = useState(() => isRaceClosedOnServer(race));
   const [ranking, setRanking] = useState<RaceResultItem[]>(initialRanking);
+
+  // race は画面を取り直すたびに新しい値になる。SSE が切れている間に進んだ締切・着順・結果発表は
+  // 通知が届かないため、ここで手元の状態へ反映する
+  const [syncedRace, setSyncedRace] = useState(race);
+  if (syncedRace !== race) {
+    setSyncedRace(race);
+    setIsClosed(isRaceClosedOnServer(race));
+    setRanking(initialRanking);
+    if (initialIsFinalized && syncedRace.status !== 'FINALIZED') setShowModal(true);
+  }
 
   const { results, fetchResults } = useRaceResults(race.id, initialResults, initialIsFinalized);
 

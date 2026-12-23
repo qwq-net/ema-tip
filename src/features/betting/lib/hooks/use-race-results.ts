@@ -12,8 +12,14 @@ export interface PayoutResult {
   }[];
 }
 
-export function useRaceResults(raceId: string, initialResults: PayoutResult[] = [], isFinalized: boolean) {
+export function useRaceResults(raceId: string, initialResults: PayoutResult[], isFinalized: boolean) {
   const [results, setResults] = useState<PayoutResult[]>(initialResults);
+  // 結果発表の通知を受け取れなかったときは、画面の取り直しで渡された結果を使う
+  const [syncedResults, setSyncedResults] = useState(initialResults);
+  if (syncedResults !== initialResults) {
+    setSyncedResults(initialResults);
+    if (initialResults.length > 0) setResults(initialResults);
+  }
   const hasFetched = useRef(initialResults.length > 0);
 
   const fetchResults = useCallback(async () => {
