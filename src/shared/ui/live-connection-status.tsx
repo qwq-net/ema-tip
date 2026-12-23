@@ -43,10 +43,10 @@ export function LiveConnectionStatus({ status, className, showText = true }: Liv
 }
 
 /**
- * 接続状態を右上へ固定する位置。広い画面ではヘッダーの 64px を避けて下に置く。
- * 狭い画面では本文の見出しや選択欄に重なるため、ヘッダーの右の空きに載せる。
+ * 接続状態を右上へ固定する位置。本文の右に余白が残る xl 以上では、ヘッダーの 64px を避けて下に置く。
+ * それより狭いと本文の見出しやボタンに重なって押せなくなるため、ヘッダーの右の空きに載せる。
  */
-export const LIVE_STATUS_POSITION = 'fixed top-3 right-[max(1rem,env(safe-area-inset-right))] z-50 sm:top-20 sm:z-40';
+export const LIVE_STATUS_POSITION = 'fixed top-3 right-[max(1rem,env(safe-area-inset-right))] z-50 xl:top-20 xl:z-40';
 
 /**
  * 黒地の丸いピルに接続状態を載せた表示。結果待機とランキングで画面右上に固定して使う。
