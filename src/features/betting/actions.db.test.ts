@@ -19,6 +19,13 @@ vi.mock('./logic/odds', () => ({
   getProvisionalOddsCached: vi.fn(),
 }));
 
+/** 番号を省くと、呼ぶたびに別の購入として送る。 */
+const buy = ({
+  requestId = crypto.randomUUID(),
+  ...purchase
+}: Omit<Parameters<typeof placeBets>[0], 'requestId'> & { requestId?: string }) =>
+  placeBets({ requestId, ...purchase });
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe('placeBets の DB 整合', () => {
@@ -93,7 +100,7 @@ describe('placeBets の DB 整合', () => {
   });
 
   it('購入が成功すると bet_group・bet・transaction・残高が 1 円のずれもなく整合する', async () => {
-    const result = await placeBets({
+    const result = await buy({
       raceId,
       walletId,
       betType: 'win',
@@ -118,7 +125,7 @@ describe('placeBets の DB 整合', () => {
   });
 
   it('応援を買うと単勝と複勝が同じ番号で結ばれ、取引と残高が両方の合計と整合する', async () => {
-    const result = await placeBets({
+    const result = await buy({
       raceId,
       walletId,
       betType: 'support',
@@ -146,7 +153,7 @@ describe('placeBets の DB 整合', () => {
 
   it('応援の合計に残高が足りなければ、単勝ぶんを賄えても何も買われない', async () => {
     await setBalance(100);
-    const result = await placeBets({ raceId, walletId, betType: 'support', combinations: [[1]], amountPerBet: 100 });
+    const result = await buy({ raceId, walletId, betType: 'support', combinations: [[1]], amountPerBet: 100 });
     expect(result).toEqual({ success: false, error: ADMIN_ERRORS.INSUFFICIENT_BALANCE });
 
     const { wallet, groupRows, betRows, txRows } = await readWalletState();
@@ -156,7 +163,7 @@ describe('placeBets の DB 整合', () => {
 
   it('残高ちょうどの購入は成功し、残高は 0 になる', async () => {
     await setBalance(300);
-    const result = await placeBets({
+    const result = await buy({
       raceId,
       walletId,
       betType: 'win',
@@ -172,7 +179,7 @@ describe('placeBets の DB 整合', () => {
     await setBalance(300);
     const args = { raceId, walletId, betType: 'win' as const, combinations: [[1]], amountPerBet: 100 };
 
-    const results = await Promise.all(Array.from({ length: 6 }, () => placeBets(args)));
+    const results = await Promise.all(Array.from({ length: 6 }, () => buy(args)));
 
     const succeeded = results.filter((r) => r.success);
     const failed = results.filter((r) => !r.success);
@@ -184,6 +191,58 @@ describe('placeBets の DB 整合', () => {
     expect(groupRows).toHaveLength(3);
     expect(betRows).toHaveLength(3);
     expect(txRows).toHaveLength(3);
+  });
+
+  it('同じ番号の購入は、同時に届いても続けて届いても1回だけ記録し、2回目以降は重複として成功を返す', async () => {
+    const args = {
+      requestId: crypto.randomUUID(),
+      raceId,
+      walletId,
+      betType: 'support' as const,
+      combinations: [[1], [3]],
+      amountPerBet: 100,
+    };
+
+    const simultaneous = await Promise.all(Array.from({ length: 5 }, () => buy(args)));
+    const afterwards = await buy(args);
+
+    expect(simultaneous.every((r) => r.success)).toBe(true);
+    expect(simultaneous.filter((r) => r.success && !r.data.isDuplicate)).toHaveLength(1);
+    expect(afterwards).toEqual({ success: true, data: { isDuplicate: true } });
+
+    // 応援 1 回ぶんの単勝と複勝だけが残る
+    const { wallet, groupRows, betRows, txRows } = await readWalletState();
+    expect(wallet?.balance).toBe(10000 - 400);
+    expect(groupRows).toHaveLength(2);
+    expect(betRows).toHaveLength(4);
+    expect(txRows).toHaveLength(4);
+  });
+
+  it('購入が済んだ後に締め切られても、同じ番号の送り直しは締切エラーではなく成功を返す', async () => {
+    const args = {
+      requestId: crypto.randomUUID(),
+      raceId,
+      walletId,
+      betType: 'win' as const,
+      combinations: [[1]],
+      amountPerBet: 100,
+    };
+    expect(await buy(args)).toEqual({ success: true, data: { isDuplicate: false } });
+    await db.update(raceInstances).set({ status: 'CLOSED' }).where(eq(raceInstances.id, raceId));
+
+    expect(await buy(args)).toEqual({ success: true, data: { isDuplicate: true } });
+    expect(await buy({ ...args, requestId: crypto.randomUUID() })).toEqual({
+      success: false,
+      error: ADMIN_ERRORS.RACE_CLOSED,
+    });
+    expect((await readWalletState()).wallet?.balance).toBe(9900);
+  });
+
+  it('番号が違えば、同じ内容でも別の購入として記録する', async () => {
+    const args = { raceId, walletId, betType: 'win' as const, combinations: [[1]], amountPerBet: 100 };
+    expect(await buy(args)).toEqual({ success: true, data: { isDuplicate: false } });
+    expect(await buy(args)).toEqual({ success: true, data: { isDuplicate: false } });
+    expect((await readWalletState()).groupRows).toHaveLength(2);
   });
 
   it('締切の UPDATE がコミットされるまで購入は待たされ、コミット後は締切済みとして拒否される', async () => {
@@ -199,7 +258,7 @@ describe('placeBets の DB 整合', () => {
       });
     await sleep(100);
 
-    const result = await placeBets({ raceId, walletId, betType: 'win', combinations: [[1]], amountPerBet: 100 });
+    const result = await buy({ raceId, walletId, betType: 'win', combinations: [[1]], amountPerBet: 100 });
     const resolvedAt = performance.now();
     await closing;
 
@@ -216,7 +275,7 @@ describe('placeBets の DB 整合', () => {
   it('購入中の FOR SHARE は締切の UPDATE をコミットまで待たせ、締切前に始まった購入だけが残る', async () => {
     // 購入側が FOR SHARE を持つ間に締切を試みる。締切は行ロック待ちで購入のコミット後に通る
     let closedAt = 0;
-    const purchase = placeBets({ raceId, walletId, betType: 'win', combinations: [[1]], amountPerBet: 100 }).then(
+    const purchase = buy({ raceId, walletId, betType: 'win', combinations: [[1]], amountPerBet: 100 }).then(
       (result) => ({ result, at: performance.now() })
     );
     const closing = db

@@ -18,7 +18,7 @@ import {
 import { notifyError } from '@/shared/lib/notify';
 import { ActionError, ADMIN_ERRORS, requireUser, runAction } from '@/shared/utils/admin';
 import { firstRow } from '@/shared/utils/first-row';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { calculateOdds, getProvisionalOddsCached } from './logic/odds';
 import {
@@ -35,6 +35,8 @@ const BATCH_SIZE = 100;
 const MAX_COMBINATIONS = 4896;
 
 interface PlaceBetsArgs {
+  /** 購入 1 回ごとの番号。応答が届かず同じ購入を送り直すときは、前回と同じ番号を渡す。 */
+  requestId: string;
   raceId: string;
   walletId: string;
   /** 応援を渡すと、同じ組み合わせの単勝と複勝を amountPerBet ずつ買う。 */
@@ -47,6 +49,7 @@ interface PlaceBetsArgs {
 // 文字列の金額が算術で数値に化けたり、UUID でない ID が DB エラーになる経路をここで閉じる。
 // 点数・金額・馬番の中身は後続の個別チェックが担い、エラー文言もそちらで出し分ける
 const placeBetsArgsSchema = z.object({
+  requestId: z.uuid(),
   raceId: z.uuid(),
   walletId: z.uuid(),
   betType: z.enum(PURCHASE_TYPE_ORDER),
@@ -56,13 +59,13 @@ const placeBetsArgsSchema = z.object({
 
 // 馬券を購入する。本番では throw のメッセージがマスクされるため、
 // 締切・残高不足などの想定内エラーは throw せず { success: false, error } で返す。
+// 同じ requestId の購入が記録済みなら何も書き込まず、isDuplicate を true にして成功を返す。
 export async function placeBets(args: PlaceBetsArgs) {
   return runAction(() => placeBetsInner(args));
 }
 
-async function placeBetsInner(args: PlaceBetsArgs) {
-  const session = await requireUser();
-
+/** 引数の形と金額・点数の範囲を検証し、通った値だけを返す。違反は ActionError を投げる。 */
+function parsePlaceBetsArgs(args: PlaceBetsArgs): PlaceBetsArgs {
   // 金額は先に単独で判定し、型違いも金額エラーとして返す
   if (!Number.isInteger(args.amountPerBet) || args.amountPerBet <= 0 || args.amountPerBet % 100 !== 0) {
     throw new ActionError(ADMIN_ERRORS.INVALID_AMOUNT);
@@ -72,14 +75,25 @@ async function placeBetsInner(args: PlaceBetsArgs) {
   if (!parsed.success) {
     throw new ActionError(ADMIN_ERRORS.INVALID_INPUT);
   }
-  const { raceId, walletId, betType, combinations, amountPerBet } = parsed.data;
 
+  const { combinations } = parsed.data;
   if (combinations.length === 0) {
     throw new ActionError(ADMIN_ERRORS.INVALID_INPUT);
   }
 
   if (combinations.length > MAX_COMBINATIONS) {
     throw new ActionError(`購入点数は${MAX_COMBINATIONS.toLocaleString('ja-JP')}点以内にしてください`);
+  }
+  return parsed.data;
+}
+
+async function placeBetsInner(args: PlaceBetsArgs): Promise<{ isDuplicate: boolean }> {
+  const session = await requireUser();
+  const { requestId, raceId, walletId, betType, combinations, amountPerBet } = parsePlaceBetsArgs(args);
+
+  // 締切の判定より先に見る。購入が済んだ後に締め切られたレースへの再送を、締切のエラーにしない
+  if (await isPurchaseRecorded(db, session.user.id, requestId)) {
+    return { isDuplicate: true };
   }
 
   const recordedBetTypes = toBetTypes(betType);
@@ -143,9 +157,12 @@ async function placeBetsInner(args: PlaceBetsArgs) {
   }
   validateWallet(wallet, session.user.id, race.eventId, totalAmount);
 
-  await db.transaction(async (tx) => {
+  const isDuplicate = await db.transaction(async (tx) => {
     const lockKey = `bet:${walletId}`;
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`);
+
+    // 前回の送信がまだ処理中のうちに再送が届くと、上の確認では見つからない。ロックで前回の完了を待ってから見直す
+    if (await isPurchaseRecorded(tx, session.user.id, requestId)) return true;
 
     // 締切・再開の UPDATE と直列化する共有ロック。これがないと、
     // 下の状態チェック通過後に締切がコミットされ、締切済みレースへのベットが混入しうる
@@ -180,6 +197,7 @@ async function placeBetsInner(args: PlaceBetsArgs) {
         walletId,
         type,
         supportId,
+        requestId,
         combinations,
         amountPerBet,
       });
@@ -191,7 +209,9 @@ async function placeBetsInner(args: PlaceBetsArgs) {
         balance: sql`${wallets.balance} - ${totalAmount}`,
       })
       .where(eq(wallets.id, walletId));
+    return false;
   });
+  if (isDuplicate) return { isDuplicate };
 
   // revalidatePath は呼ばない。呼ぶとアクション応答にページの再レンダリングが同梱されて
   // 購入の待ち時間が倍近く伸びる。対象ページは全て認証付きの動的レンダリングで、
@@ -210,9 +230,23 @@ async function placeBetsInner(args: PlaceBetsArgs) {
       cause,
     });
   });
+  return { isDuplicate };
 }
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** 本人の購入のうち、この番号のものが記録済みかを返す。 */
+async function isPurchaseRecorded(
+  executor: Pick<typeof db, 'query'>,
+  userId: string,
+  requestId: string
+): Promise<boolean> {
+  const recorded = await executor.query.betGroups.findFirst({
+    where: and(eq(betGroups.userId, userId), eq(betGroups.requestId, requestId)),
+    columns: { id: true },
+  });
+  return recorded !== undefined;
+}
 
 /**
  * 1 つの券種の購入を、購入グループ・馬券・取引台帳へ書き込む。
@@ -224,7 +258,7 @@ async function insertBetGroup(
     combinations,
     amountPerBet,
     ...group
-  }: Pick<typeof betGroups.$inferInsert, 'userId' | 'raceId' | 'walletId' | 'type' | 'supportId'> & {
+  }: Pick<typeof betGroups.$inferInsert, 'userId' | 'raceId' | 'walletId' | 'type' | 'supportId' | 'requestId'> & {
     combinations: number[][];
     amountPerBet: number;
   }

@@ -4,7 +4,7 @@ import type { Bet5Selection } from '@/entities/bet/lib/bet5-event';
 import { Bet5SelectionSchema, placeBet5Bet } from '@/entities/bet/lib/bet5-event';
 import { db } from '@/shared/db';
 import { bet5Tickets } from '@/shared/db/schema';
-import { ActionError, requireAdmin, requireUser, runAction } from '@/shared/utils/admin';
+import { ActionError, ADMIN_ERRORS, requireAdmin, requireUser, runAction } from '@/shared/utils/admin';
 import { eq } from 'drizzle-orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -17,12 +17,15 @@ const Bet5UnitAmountSchema = z
 
 // BET5 の投票を行う。本番では throw のメッセージがマスクされるため、
 // 締切済み・残高不足などの想定内エラーは throw せず { success: false, error } で返す。
+// 同じ requestId の投票が記録済みなら何も書き込まず、isDuplicate を true にして成功を返す。
 export async function placeBet5BetAction({
+  requestId,
   bet5EventId,
   eventId,
   unitAmount,
   selections,
 }: {
+  requestId: string;
   bet5EventId: string;
   eventId: string;
   unitAmount: number;
@@ -30,6 +33,11 @@ export async function placeBet5BetAction({
 }) {
   return runAction(async () => {
     const session = await requireUser();
+
+    const requestIdValidation = z.uuid().safeParse(requestId);
+    if (!requestIdValidation.success) {
+      throw new ActionError(ADMIN_ERRORS.INVALID_INPUT);
+    }
 
     const validation = Bet5SelectionSchema.safeParse(selections);
     if (!validation.success) {
@@ -41,7 +49,8 @@ export async function placeBet5BetAction({
       throw new ActionError('投票金額が正しくありません');
     }
 
-    const ticket = await placeBet5Bet({
+    const result = await placeBet5Bet({
+      requestId: requestIdValidation.data,
       userId: session.user.id,
       bet5EventId,
       unitAmount: amountValidation.data,
@@ -49,7 +58,7 @@ export async function placeBet5BetAction({
     });
 
     revalidatePath(`/events/${eventId}/bet5`);
-    return ticket;
+    return result;
   });
 }
 

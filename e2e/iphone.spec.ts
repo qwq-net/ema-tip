@@ -1,5 +1,12 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { cleanupFixtures, E2E, finalizeRaceSilently, setupFixtures, type Fixtures } from './support/fixtures';
+import {
+  cleanupFixtures,
+  E2E,
+  fetchSettlementState,
+  finalizeRaceSilently,
+  setupFixtures,
+  type Fixtures,
+} from './support/fixtures';
 import { joinEvent, signupGuest } from './support/guest';
 
 /**
@@ -45,6 +52,20 @@ async function dropLiveConnection(page: Page) {
     source?.dispatchEvent(new Event('error'));
   });
   await expect(page.getByText('OFFLINE', { exact: true })).toBeVisible();
+}
+
+// 次の購入だけ、サーバーには届くが応答が端末へ戻らない状態にする
+async function dropNextPurchaseResponse(page: Page) {
+  let isDropped = false;
+  await page.route('**/races/**', async (route) => {
+    if (isDropped || route.request().method() !== 'POST') {
+      await route.continue();
+      return;
+    }
+    isDropped = true;
+    await route.fetch();
+    await route.abort('connectionreset');
+  });
 }
 
 // 要素の全体が画面の中にあること。toBeInViewport の既定は一部でも見えていれば通るため、全体を求める
@@ -128,6 +149,27 @@ test('登録から購入、切断を挟んだ結果確認まで iPhone で操作
     await page.getByRole('button', { name: '購入確定' }).tap();
     await page.getByRole('button', { name: '購入する' }).tap();
     await expect(page.getByText('円分の馬券を購入しました')).toBeVisible();
+  });
+
+  await test.step('購入の応答が途切れて押し直しても、二重に購入されない', async () => {
+    await page.goto(`/races/${fx.raceId}`);
+    const before = await fetchSettlementState(fx.eventId, fx.raceId, E2E.guestLoginId);
+    await page.getByRole('checkbox', { name: '1着候補 に', exact: false }).first().tap();
+    await dropNextPurchaseResponse(page);
+
+    const submit = page.getByRole('button', { name: '購入確定' });
+    await submit.tap();
+    await page.getByRole('button', { name: '購入する' }).tap();
+    await expect(page.getByText('購入の結果を確認できませんでした')).toBeVisible();
+    await submit.tap();
+    await page.getByRole('button', { name: '購入する' }).tap();
+    await expect(page.getByText('先ほどの購入は完了していました')).toBeVisible();
+
+    const after = await fetchSettlementState(fx.eventId, fx.raceId, E2E.guestLoginId);
+    expect(after.bets).toHaveLength(before.bets.length + 1);
+    // 残高の表示が変わるまで待つ。購入後の取り直しの途中でページを移ると、移動が打ち消される
+    await expect(page.getByText(`${after.balance?.toLocaleString('ja-JP')}円`, { exact: true }).first()).toBeVisible();
+    await page.unrouteAll({ behavior: 'wait' });
   });
 
   await test.step('切断中に確定した結果が、復帰後に届いて閉じられる', async () => {

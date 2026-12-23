@@ -1,4 +1,4 @@
-import { createBet5Event } from '@/entities/bet/lib/bet5-event';
+import { closeBet5Event, createBet5Event } from '@/entities/bet/lib/bet5-event';
 import { placeBets } from '@/features/betting/actions';
 import { placeBet5BetAction } from '@/features/betting/actions/bet5';
 import { claimEvent } from '@/features/economy/claim/actions';
@@ -98,6 +98,7 @@ describe('Server Actionの操作対象と所有者', () => {
     const before = await moneyState();
     expect(
       await placeBets({
+        requestId: crypto.randomUUID(),
         raceId: raceIds[0],
         walletId: otherWalletId,
         betType: 'win',
@@ -168,6 +169,7 @@ describe('Server Actionの操作対象と所有者', () => {
   it('BET5は本人の参加先から支払い、他人のウォレットを使わない', async () => {
     const bet5 = await createBet5Event({ eventId, raceIds, initialPot: 0 });
     const args = {
+      requestId: crypto.randomUUID(),
       bet5EventId: bet5!.id,
       eventId,
       unitAmount: 100,
@@ -186,11 +188,39 @@ describe('Server Actionの操作対象と所有者', () => {
     const result = await placeBet5BetAction(args);
     expect(result.success).toBe(true);
     if (!result.success) throw new Error(result.error);
-    expect(result.data.userId).toBe(actorId);
-    expect(await db.query.wallets.findFirst({ where: eq(wallets.id, result.data.walletId) })).toMatchObject({
+    expect(result.data.ticket.userId).toBe(actorId);
+    expect(await db.query.wallets.findFirst({ where: eq(wallets.id, result.data.ticket.walletId) })).toMatchObject({
       userId: actorId,
       balance: 9900,
     });
     expect(await db.query.wallets.findFirst({ where: eq(wallets.id, otherWalletId) })).toMatchObject({ balance: 1000 });
+  });
+
+  it('BET5は同じ番号の投票を同時に送り直しても、締切後に送り直しても1回だけ記録する', async () => {
+    const bet5 = await createBet5Event({ eventId, raceIds, initialPot: 0 });
+    expect((await claimEvent(eventId)).success).toBe(true);
+    const selection = [horseId];
+    const vote = {
+      bet5EventId: bet5!.id,
+      eventId,
+      unitAmount: 100,
+      selections: { race1: selection, race2: selection, race3: selection, race4: selection, race5: selection },
+    };
+    const requestId = crypto.randomUUID();
+    const placeAndGetIsDuplicate = async (id: string) => {
+      const result = await placeBet5BetAction({ requestId: id, ...vote });
+      if (!result.success) throw new Error(result.error);
+      return result.data.isDuplicate;
+    };
+
+    const simultaneous = await Promise.all(Array.from({ length: 4 }, () => placeAndGetIsDuplicate(requestId)));
+    expect(simultaneous.filter((isDuplicate) => !isDuplicate)).toHaveLength(1);
+    // 番号が違えば、同じ内容でも別の投票として受け付ける
+    expect(await placeAndGetIsDuplicate(crypto.randomUUID())).toBe(false);
+    await closeBet5Event(bet5!.id);
+    expect(await placeAndGetIsDuplicate(requestId)).toBe(true);
+
+    expect(await db.query.bet5Tickets.findMany({ where: eq(bet5Tickets.userId, actorId) })).toHaveLength(2);
+    expect(await db.query.wallets.findFirst({ where: eq(wallets.userId, actorId) })).toMatchObject({ balance: 9800 });
   });
 });

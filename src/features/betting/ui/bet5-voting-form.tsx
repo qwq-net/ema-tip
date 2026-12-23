@@ -1,6 +1,7 @@
 'use client';
 
 import { BetSummaryFooter, placeBet5BetAction } from '@/features/betting';
+import { usePurchaseRequestId } from '@/features/betting/hooks/use-purchase-request-id';
 import { Bet5RaceList } from '@/features/betting/ui/bet5-race-list';
 import { toast } from '@/shared/lib/toast';
 import { Checkbox, ConfirmDialog, SectionTitle, TableShell } from '@/shared/ui';
@@ -41,6 +42,7 @@ export function Bet5VotingForm({ eventId, bet5EventId, races, balance }: Bet5Vot
   const [amount, setAmount] = useState(100);
   const [activeTab, setActiveTab] = useState(0);
   const [showConfirm, setShowConfirm] = useState(false);
+  const { requestIdFor, settle } = usePurchaseRequestId();
 
   // 選択後に取消となった馬を選択状態から取り除く。残すと点数に数えられ、外れ確定の買い目に課金される
   let selectionsChanged = false;
@@ -105,23 +107,26 @@ export function Bet5VotingForm({ eventId, bet5EventId, races, balance }: Bet5Vot
         (race) => selections[race.id] ?? []
       );
 
-      const result = await placeBet5BetAction({
+      const vote = {
         bet5EventId,
         eventId,
         unitAmount: amount,
         selections: { race1, race2, race3, race4, race5 },
-      });
+      };
+      const result = await placeBet5BetAction({ requestId: requestIdFor(JSON.stringify(vote)), ...vote });
+      settle();
       if (!result.success) {
         toast.error(result.error);
         return;
       }
-      toast.success('投票を受け付けました！');
+      toast.success(result.data.isDuplicate ? '先ほどの投票は完了していました' : '投票を受け付けました！');
       // 遷移が完了するまで isPending でフッターを無効化したいので、push のみ transition に載せる
       startTransition(() => {
         router.push('/mypage/sokubet');
       });
     } catch (error) {
-      toast.error('投票に失敗しました');
+      // サーバーで投票が済んだ後に応答だけが途切れた場合もここへ来る
+      toast.error('投票の結果を確認できませんでした。もう一度押しても二重には投票されません');
       console.error(error);
     }
   };

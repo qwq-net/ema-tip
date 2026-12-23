@@ -21,7 +21,7 @@ vi.mock('@/shared/db', () => ({
       raceInstances: { findFirst: vi.fn() },
       events: { findFirst: vi.fn() },
       wallets: { findFirst: vi.fn() },
-      betGroups: { findMany: vi.fn() },
+      betGroups: { findFirst: vi.fn(), findMany: vi.fn() },
       bets: { findMany: vi.fn() },
       raceEntries: { findMany: vi.fn() },
       raceOdds: { findFirst: vi.fn() },
@@ -71,6 +71,7 @@ describe('placeBets', () => {
   };
 
   const defaultArgs = {
+    requestId: '44444444-4444-4444-8444-444444444444',
     raceId,
     walletId,
     betType: 'win' as const,
@@ -92,6 +93,7 @@ describe('placeBets', () => {
       query: {
         raceInstances: { findFirst: vi.fn().mockResolvedValue(mockRace) },
         wallets: { findFirst: vi.fn().mockResolvedValue(mockWallet) },
+        betGroups: { findFirst: vi.fn().mockResolvedValue(undefined) },
       },
       insert: vi.fn().mockReturnValue(insertChain),
       update: vi.fn().mockReturnValue(updateChain),

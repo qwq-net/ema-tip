@@ -5,6 +5,7 @@ import { BET_TYPE_LABELS, BET_TYPES, getValidBetCombinations } from '@/entities/
 import { useRaceOdds as useRaceOddsData } from '@/features/betting';
 import { placeBets } from '@/features/betting/actions';
 import { useBetSelections } from '@/features/betting/hooks/use-bet-selections';
+import { usePurchaseRequestId } from '@/features/betting/hooks/use-purchase-request-id';
 import { formatRemainingTime, useRaceTimer } from '@/features/betting/hooks/use-race-timer';
 import type { getRaceOdds } from '@/features/betting/logic/odds';
 import { getBetTypeColumnLabels } from '@/features/betting/model/bet-types';
@@ -413,6 +414,7 @@ export function BetTable({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [showBetConfirm, setShowBetConfirm] = useState(false);
+  const { requestIdFor, settle } = usePurchaseRequestId();
 
   const { isClosed, setIsClosed, remainingMs, setClosingAt } = useRaceTimer({
     initialStatus,
@@ -466,28 +468,34 @@ export function BetTable({
   };
 
   const handleSubmit = async () => {
-    const validCombinations = getValidBetCombinations(selectionsArray, toBetTypes(betType)[0], bracketHorseCount);
+    const purchase = {
+      raceId,
+      walletId,
+      betType,
+      combinations: getValidBetCombinations(selectionsArray, toBetTypes(betType)[0], bracketHorseCount),
+      amountPerBet: amount,
+    };
 
     try {
-      const result = await placeBets({
-        raceId,
-        walletId,
-        betType,
-        combinations: validCombinations,
-        amountPerBet: amount,
-      });
+      const result = await placeBets({ requestId: requestIdFor(JSON.stringify(purchase)), ...purchase });
+      settle();
       if (!result.success) {
         toast.error(result.error);
         return;
       }
-      toast.success(`${totalAmount.toLocaleString('ja-JP')}円分の馬券を購入しました`);
+      toast.success(
+        result.data.isDuplicate
+          ? '先ほどの購入は完了していました'
+          : `${totalAmount.toLocaleString('ja-JP')}円分の馬券を購入しました`
+      );
       resetSelections();
       // 画面反映が終わるまで isPending でフォームを無効化したいので、refresh のみ transition に載せる
       startTransition(() => {
         router.refresh();
       });
     } catch {
-      toast.error('エラーが発生しました');
+      // サーバーで購入が済んだ後に応答だけが途切れた場合もここへ来る
+      toast.error('購入の結果を確認できませんでした。もう一度押しても二重には購入されません');
     }
   };
 

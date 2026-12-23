@@ -37,6 +37,9 @@ export const betGroups = pgTable(
     totalAmount: bigint('total_amount', { mode: 'number' }).notNull(),
     // 応援馬券として同時に買った単勝と複勝の 2 行を結ぶ番号。2 行に同じ値が入り、ほかの買い方では null
     supportId: uuid('support_id'),
+    // 購入 1 回ごとに画面側が振る番号。応答が途切れて同じ購入が再送されたときに二重の記録を防ぐ。
+    // 応援の 2 行には同じ値が入る。この列を足す前の購入では null
+    requestId: uuid('request_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
@@ -45,6 +48,7 @@ export const betGroups = pgTable(
     index('bet_group_user_race_idx').on(table.userId, table.raceId),
     // ユーザー削除時のカスケードが betGroups を walletId で辿るため残す
     index('bet_group_wallet_idx').on(table.walletId),
+    uniqueIndex('bet_group_request_unique_idx').on(table.userId, table.requestId, table.type),
   ]
 );
 
@@ -133,7 +137,13 @@ export const bet5Tickets = pgTable(
     amount: bigint('amount', { mode: 'number' }).notNull(),
     isWin: boolean('is_win'),
     payout: bigint('payout', { mode: 'number' }),
+    // bet_group の request_id と同じく、再送による二重の投票を防ぐ番号
+    requestId: uuid('request_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index('bet5_ticket_event_idx').on(table.bet5EventId), index('bet5_ticket_user_idx').on(table.userId)]
+  (table) => [
+    index('bet5_ticket_event_idx').on(table.bet5EventId),
+    index('bet5_ticket_user_idx').on(table.userId),
+    uniqueIndex('bet5_ticket_request_unique_idx').on(table.userId, table.requestId),
+  ]
 );

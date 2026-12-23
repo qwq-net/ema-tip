@@ -183,18 +183,36 @@ async function assertSelectionsAreEntrants(
   }
 }
 
+/** 本人の投票のうち、この番号で記録済みのものを返す。 */
+async function findTicketByRequest(tx: Pick<typeof db, 'query'>, userId: string, requestId: string) {
+  return tx.query.bet5Tickets.findFirst({
+    where: and(eq(bet5Tickets.userId, userId), eq(bet5Tickets.requestId, requestId)),
+  });
+}
+
+/**
+ * BET5 の投票を記録し、残高から支払う。受付終了・残高不足などは ActionError を投げる。
+ * 同じ requestId の投票が記録済みなら何も書き込まず、その投票を isDuplicate を付けて返す。
+ */
 export async function placeBet5Bet({
+  requestId,
   userId,
   bet5EventId,
   unitAmount,
   selections,
 }: {
+  /** 投票 1 回ごとの番号。応答が届かず同じ投票を送り直すときは、前回と同じ番号を渡す。 */
+  requestId: string;
   userId: string;
   bet5EventId: string;
   unitAmount: number;
   selections: Bet5Selection;
 }) {
   return db.transaction(async (tx) => {
+    // 締切の判定より先に見る。投票が済んだ後に締め切られた BET5 への再送を、締切のエラーにしない
+    const placedTicket = await findTicketByRequest(tx, userId, requestId);
+    if (placedTicket) return { ticket: placedTicket, isDuplicate: true };
+
     const event = await tx.query.bet5Events.findFirst({
       where: eq(bet5Events.id, bet5EventId),
     });
@@ -249,6 +267,10 @@ export async function placeBet5Bet({
     const walletLockKey = `bet:${wallet.id}`;
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${walletLockKey}))`);
 
+    // 前回の送信がまだ処理中のうちに再送が届くと、上の確認では見つからない。ロックで前回の完了を待ってから見直す
+    const concurrentTicket = await findTicketByRequest(tx, userId, requestId);
+    if (concurrentTicket) return { ticket: concurrentTicket, isDuplicate: true };
+
     // 締切の UPDATE と直列化する共有ロック。状態チェック通過後の締切コミットによる購入混入を防ぐ
     await tx.execute(sql`SELECT 1 FROM bet5_event WHERE id = ${bet5EventId} FOR SHARE`);
 
@@ -278,6 +300,7 @@ export async function placeBet5Bet({
         race4HorseIds: selections.race4,
         race5HorseIds: selections.race5,
         amount: cost,
+        requestId,
       })
       .returning();
     const ticket = firstRow(insertedTickets, 'BET5の投票');
@@ -294,7 +317,7 @@ export async function placeBet5Bet({
       referenceId: ticket.id,
     });
 
-    return ticket;
+    return { ticket, isDuplicate: false };
   });
 }
 

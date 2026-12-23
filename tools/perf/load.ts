@@ -330,7 +330,14 @@ async function scenarioPeak(fx: Fixture, ids: ActionIds) {
         const cookie = cookies.get(u.loginId) ?? '';
         const before = await timedGet(cookie, `/races/${fx.raceId}`);
         const bet = await callAction(cookie, `/races/${fx.raceId}`, ids.placeBets, [
-          { raceId: fx.raceId, walletId: u.walletId, betType: 'win', combinations, amountPerBet: 100 },
+          {
+            requestId: crypto.randomUUID(),
+            raceId: fx.raceId,
+            walletId: u.walletId,
+            betType: 'win',
+            combinations,
+            amountPerBet: 100,
+          },
         ]);
         const after = await timedGet(cookie, `/races/${fx.raceId}`);
         for (const page of [before, after]) {
@@ -373,7 +380,14 @@ async function scenarioBets(fx: Fixture, ids: ActionIds) {
     const results = await Promise.all(
       fx.users.map((u) =>
         callAction(cookies.get(u.loginId) ?? '', `/races/${fx.raceId}`, ids.placeBets, [
-          { raceId: fx.raceId, walletId: u.walletId, betType: 'win', combinations, amountPerBet: 100 },
+          {
+            requestId: crypto.randomUUID(),
+            raceId: fx.raceId,
+            walletId: u.walletId,
+            betType: 'win',
+            combinations,
+            amountPerBet: 100,
+          },
         ])
       )
     );
@@ -411,7 +425,14 @@ async function scenarioBulk(fx: Fixture, ids: ActionIds) {
   }
 
   const r = await callAction(cookie, `/races/${fx.raceId}`, ids.placeBets, [
-    { raceId: fx.raceId, walletId: user.walletId, betType: 'trifecta', combinations, amountPerBet: 100 },
+    {
+      requestId: crypto.randomUUID(),
+      raceId: fx.raceId,
+      walletId: user.walletId,
+      betType: 'trifecta',
+      combinations,
+      amountPerBet: 100,
+    },
   ]);
   console.log(`  三連単${combinations.length}点一括購入: ${r.ms.toFixed(0)}ms ok=${r.ok}`);
   if (r.ok) {

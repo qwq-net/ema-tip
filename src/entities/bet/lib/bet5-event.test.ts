@@ -269,6 +269,7 @@ describe('placeBet5Bet', () => {
     const mockTx = {
       execute: vi.fn().mockResolvedValue(undefined),
       query: {
+        bet5Tickets: { findFirst: vi.fn().mockResolvedValue(undefined) },
         bet5Events: {
           findFirst: vi.fn().mockResolvedValue({
             id: 'bet5-1',
@@ -295,6 +296,7 @@ describe('placeBet5Bet', () => {
 
     await expect(
       placeBet5Bet({
+        requestId: 'request-1',
         userId: 'user-1',
         bet5EventId: 'bet5-1',
         unitAmount: 100,
@@ -311,6 +313,7 @@ describe('placeBet5Bet', () => {
     const mockTx = {
       execute: vi.fn().mockResolvedValue(undefined),
       query: {
+        bet5Tickets: { findFirst: vi.fn().mockResolvedValue(undefined) },
         bet5Events: {
           findFirst: vi.fn().mockResolvedValue({
             id: 'bet5-1',
@@ -338,6 +341,7 @@ describe('placeBet5Bet', () => {
 
     await expect(
       placeBet5Bet({
+        requestId: 'request-1',
         userId: 'user-1',
         bet5EventId: 'bet5-1',
         unitAmount: 100,
