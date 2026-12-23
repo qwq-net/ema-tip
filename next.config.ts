@@ -56,10 +56,14 @@ const nextConfig = (phase: string): NextConfig => {
 
   return {
     poweredByHeader: false,
+    // 既定では next dev が起動のたびに AGENTS.md を書き出し、未追跡のファイルが残る。
+    // このリポジトリの指示は CLAUDE.md に置くため、agentUpgrade と合わせて無効にする
+    agentRules: false,
     turbopack: {
       root: process.cwd(),
     },
     experimental: {
+      agentUpgrade: false,
       serverActions: {
         bodySizeLimit: '2mb',
       },
