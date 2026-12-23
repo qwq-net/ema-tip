@@ -10,17 +10,18 @@ export interface BreadcrumbItem {
 
 /**
  * 現在地までの階層を示すパンくず。最後の項目が現在地で、リンクを持たず aria-current を付ける。
- * 狭い画面では末尾 2 項目だけを残し、親の前に ‹ を出して戻る導線として読めるようにする。
+ * 狭い画面では現在地と、リンクを持つ最も近い階層の 2 項目だけを残し、その前に ‹ を出して戻る導線にする。
  * 現在地だけは長い名称を省略記号で切り、途中の項目は常に全文を出す。
  */
 export function Breadcrumbs({ items, className }: { items: BreadcrumbItem[]; className?: string }) {
   const lastIndex = items.length - 1;
+  const parentIndex = items.findLastIndex((item, index) => index < lastIndex && item.href !== undefined);
   return (
     <nav aria-label="現在地" className={cn('text-sm', className)}>
       <ol className="flex flex-wrap items-center gap-1">
         {items.map((item, index) => {
           const isCurrent = index === lastIndex;
-          const isParent = index === lastIndex - 1;
+          const isParent = index === parentIndex;
           return (
             <li
               key={`${index}-${item.label}`}

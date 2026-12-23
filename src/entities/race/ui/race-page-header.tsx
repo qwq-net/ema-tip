@@ -40,7 +40,7 @@ export function RacePageHeader({
   return (
     <PageHeader
       title={
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2">
           {name}
           {netkeibaUrl && (
             <a
@@ -58,17 +58,17 @@ export function RacePageHeader({
       description={
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            {venueShortName && <span className="text-sm">{venueShortName}</span>}
+            {venueShortName && <span className="shrink-0 text-sm">{venueShortName}</span>}
             {raceNumber && <RaceNumberChip raceNumber={raceNumber} />}
             {eventName && (
               <>
                 <span className="text-gray-300">/</span>
                 {eventHref ? (
-                  <Link href={eventHref} className="hover:text-text-main truncate text-sm hover:underline">
+                  <Link href={eventHref} className="hover:text-text-main min-w-0 text-sm hover:underline sm:truncate">
                     {eventName}
                   </Link>
                 ) : (
-                  <span className="truncate text-sm">{eventName}</span>
+                  <span className="min-w-0 text-sm sm:truncate">{eventName}</span>
                 )}
               </>
             )}

@@ -69,7 +69,7 @@ function EventCard({ group }: { group: EventGroup }) {
     <section className="space-y-4">
       <EventHeader group={group} />
       {bet5Id && bet5Open && (
-        <Link href={`/events/${event.id}/bet5`}>
+        <Link href={`/events/${event.id}/bet5`} className="block">
           <Card className="bg-turf-950 border-0 p-4 text-white transition-opacity hover:opacity-90">
             <div className="flex items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3">

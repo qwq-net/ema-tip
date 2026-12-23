@@ -13,7 +13,7 @@ export function GuestAuthTabs({ activeTab }: GuestAuthTabsProps) {
       <Link
         href="/signup/guest"
         className={cn(
-          'rounded-control flex items-center justify-center px-4 py-2.5 text-sm font-semibold transition',
+          'rounded-control flex items-center justify-center px-1 py-2.5 text-sm font-semibold whitespace-nowrap transition sm:px-4',
           activeTab === 'signup'
             ? 'text-text-main bg-white'
             : 'text-text-sub bg-transparent hover:bg-gray-200/50 hover:text-gray-700'
@@ -24,7 +24,7 @@ export function GuestAuthTabs({ activeTab }: GuestAuthTabsProps) {
       <Link
         href="/login/guest"
         className={cn(
-          'rounded-control flex items-center justify-center px-4 py-2.5 text-sm font-semibold transition',
+          'rounded-control flex items-center justify-center px-1 py-2.5 text-sm font-semibold whitespace-nowrap transition sm:px-4',
           activeTab === 'login'
             ? 'text-text-main bg-white'
             : 'text-text-sub bg-transparent hover:bg-gray-200/50 hover:text-gray-700'

@@ -62,12 +62,12 @@ export function LoanBanner({
       trigger={
         <button
           type="button"
-          className="rounded-surface block w-full bg-amber-400 p-4 text-left text-orange-950 transition-opacity hover:opacity-90"
+          className="rounded-surface block w-full bg-amber-400 px-3 py-4 text-left text-orange-950 transition-opacity hover:opacity-90 sm:px-4"
         >
-          <span className="flex items-center justify-between gap-4">
+          <span className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 sm:flex-nowrap">
             <span className="min-w-0">
-              <span className="flex items-center gap-2 text-lg font-semibold">
-                <span className="rounded-chip bg-white px-2 py-0.5 text-sm text-orange-700">特別提案</span>
+              <span className="flex items-center gap-2 text-sm font-semibold sm:text-lg">
+                <span className="rounded-chip shrink-0 bg-white px-2 py-0.5 text-sm text-orange-700">特別提案</span>
                 資金が少し不足していませんか？
               </span>
               <span className="mt-1 block text-sm">
@@ -75,7 +75,7 @@ export function LoanBanner({
                 の特別融資をご用意しています。
               </span>
             </span>
-            <span className="flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-orange-700">
+            <span className="ml-auto flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-1.5 text-sm font-semibold text-orange-700">
               詳しく見る
               <ChevronRight className="h-4 w-4" />
             </span>

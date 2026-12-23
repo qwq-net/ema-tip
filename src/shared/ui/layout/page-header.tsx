@@ -24,7 +24,7 @@ export function PageHeader({
           <Icon size={28} aria-hidden="true" />
         </div>
       )}
-      <div>
+      <div className="min-w-0">
         <h1 className="text-text-main text-3xl font-semibold">{title}</h1>
         {description ? <div className="text-text-sub mt-1">{description}</div> : null}
       </div>

@@ -225,11 +225,11 @@ function TicketGroupItem({ group, fixedOddsMode }: { group: BetGroup; fixedOddsM
       <button
         type="button"
         aria-expanded={isOpen}
-        className="flex w-full items-center justify-between bg-gray-50/50 p-4 text-left"
+        className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-gray-50/50 p-4 text-left sm:flex-nowrap"
         onClick={() => setIsOpen(!isOpen)}
       >
         <span className="flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white ring-1 ring-gray-200">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white ring-1 ring-gray-200">
             {isOpen ? (
               <ChevronUp size={20} className="text-text-sub" />
             ) : (
@@ -237,14 +237,14 @@ function TicketGroupItem({ group, fixedOddsMode }: { group: BetGroup; fixedOddsM
             )}
           </span>
           <span className="flex items-center gap-2">
-            <span className="text-text-main font-semibold">{BET_TYPE_LABELS[group.type]}</span>
+            <span className="text-text-main font-semibold whitespace-nowrap">{BET_TYPE_LABELS[group.type]}</span>
             {getGroupStatusBadge()}
             {hasGuaranteedHit && (
               <Badge variant="status" label="保証オッズ適用" className="bg-turf-100 text-turf-800" />
             )}
           </span>
         </span>
-        <span className="text-right">
+        <span className="ml-auto text-right">
           <span className="text-text-main block text-sm font-semibold tabular-nums">
             {unitAmount.toLocaleString('ja-JP')}円 × {betCount}点 = {group.totalAmount.toLocaleString('ja-JP')}円
           </span>
@@ -273,9 +273,12 @@ function TicketGroupItem({ group, fixedOddsMode }: { group: BetGroup; fixedOddsM
   );
 }
 
-/** 選択馬番を並べるグリッドの列数クラスを返す。1 つの着順に選んだ点数が多いほど列を増やす。 */
-function selectionGridColsClass(count: number): string {
-  if (count > 6) return 'grid-cols-3 sm:grid-cols-4';
+/**
+ * 選択馬番を並べるグリッドの列数クラスを返す。1 つの着順に選んだ点数が多いほど列を増やす。
+ * 着順が 3 つ並ぶ 3連系は、狭い画面で横にはみ出さないよう 2 列までに抑える。
+ */
+function selectionGridColsClass(count: number, positionCount: number): string {
+  if (count > 6) return positionCount > 2 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3 sm:grid-cols-4';
   if (count > 4) return 'grid-cols-2 sm:grid-cols-3';
   if (count > 2) return 'grid-cols-2';
   return 'grid-cols-1';
@@ -285,7 +288,7 @@ function CompressedRowItem({ row, horseToBracket }: { row: CompressedRow; horseT
   return (
     <div
       className={cn(
-        'rounded-control relative flex items-center gap-3 overflow-x-auto px-3 py-3',
+        'rounded-control relative flex flex-wrap items-center gap-x-3 gap-y-1 overflow-x-auto px-3 py-3 sm:flex-nowrap',
         row.hasHit ? 'bg-red-50 ring-1 ring-red-200 ring-inset' : 'bg-gray-50 ring-1 ring-gray-100 ring-inset'
       )}
     >
@@ -293,7 +296,7 @@ function CompressedRowItem({ row, horseToBracket }: { row: CompressedRow; horseT
         {row.positions.map((posGroup, posIdx) => (
           <div key={posIdx} className="flex items-center gap-2">
             {posIdx > 0 && <Play size={10} className="text-text-sub" fill="currentColor" />}
-            <div className={cn('grid gap-1', selectionGridColsClass(posGroup.length))}>
+            <div className={cn('grid gap-1', selectionGridColsClass(posGroup.length, row.positions.length))}>
               {posGroup.map((num) => (
                 <div
                   key={num}
@@ -310,7 +313,7 @@ function CompressedRowItem({ row, horseToBracket }: { row: CompressedRow; horseT
         ))}
       </div>
 
-      <div className="sticky right-0 ml-auto flex shrink-0 flex-col items-end gap-1 pl-4">
+      <div className="ml-auto flex shrink-0 items-center gap-2 sm:sticky sm:right-0 sm:flex-col sm:items-end sm:gap-1 sm:pl-4">
         {row.hasHit && <Badge variant="status" label="的中" className="bg-red-100 text-red-800" />}
         <span className="text-text-sub text-sm whitespace-nowrap">{row.betCount}点</span>
       </div>

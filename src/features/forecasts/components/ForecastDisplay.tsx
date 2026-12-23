@@ -50,7 +50,7 @@ export function ForecastDisplay({ forecasts, entries }: ForecastDisplayProps) {
   }
 
   return (
-    <div className="rounded-control mt-8 space-y-4 border border-gray-200 bg-white p-6">
+    <div className="rounded-control mt-8 space-y-4 border border-gray-200 bg-white p-4 sm:p-6">
       <CardTitle as="h3" className="border-b border-gray-200 pb-2">
         予想・見解
       </CardTitle>
@@ -68,11 +68,16 @@ export function ForecastDisplay({ forecasts, entries }: ForecastDisplayProps) {
         <Table className="min-w-full divide-y divide-gray-200">
           <thead>
             <tr>
-              <th className="text-text-sub w-12 px-3 py-2 text-center text-sm">枠</th>
-              <th className="text-text-sub w-12 px-3 py-2 text-center text-sm">番</th>
-              <th className="text-text-sub min-w-[150px] px-3 py-2 text-left text-sm">馬名</th>
+              <th className="text-text-sub px-1 py-2 text-center text-sm sm:w-12 sm:px-3">枠</th>
+              <th className="text-text-sub px-1 py-2 text-center text-sm sm:w-12 sm:px-3">番</th>
+              <th className="text-text-sub px-1 py-2 text-left text-sm whitespace-nowrap max-sm:sticky max-sm:left-0 max-sm:bg-white sm:min-w-[150px] sm:px-3">
+                馬名
+              </th>
               {forecasts.map((forecast) => (
-                <th key={forecast.id} className="min-w-[80px] px-3 py-2 text-center">
+                <th
+                  key={forecast.id}
+                  className="min-w-16 px-1 py-2 text-center align-top sm:min-w-[80px] sm:px-3 sm:align-middle"
+                >
                   <div className="flex flex-col items-center gap-1">
                     <UserAvatar
                       src={forecast.user.image}
@@ -80,7 +85,7 @@ export function ForecastDisplay({ forecasts, entries }: ForecastDisplayProps) {
                       className="h-8 w-8"
                       iconClassName="h-4 w-4"
                     />
-                    <span className="max-w-[80px] truncate text-sm font-semibold text-gray-700">
+                    <span className="max-w-16 text-sm font-semibold text-gray-700 sm:max-w-[80px] sm:truncate">
                       {forecast.user.name}
                     </span>
                   </div>
@@ -91,11 +96,16 @@ export function ForecastDisplay({ forecasts, entries }: ForecastDisplayProps) {
           <tbody className="divide-y divide-gray-200">
             {entries.map((entry) => (
               <tr key={entry.horseId} className="transition-colors hover:bg-gray-50">
-                <td className="text-text-sub px-3 py-2 text-center text-sm">
+                <td className="text-text-sub px-1 py-2 text-center text-sm sm:px-3">
                   <BracketBadge bracketNumber={entry.bracketNumber} />
                 </td>
-                <td className="text-text-main px-3 py-2 text-center text-sm font-semibold">{entry.horseNumber}</td>
-                <td className="text-text-main px-3 py-2 text-sm font-semibold">{entry.horseName}</td>
+                <td className="text-text-main px-1 py-2 text-center text-sm font-semibold sm:px-3">
+                  {entry.horseNumber}
+                </td>
+                {/* 狭い画面で予想者を横へ送っても、どの馬の印か分かるように馬名を左端へ留める */}
+                <td className="text-text-main px-1 py-2 text-sm font-semibold max-sm:sticky max-sm:left-0 max-sm:bg-white max-sm:whitespace-nowrap sm:px-3">
+                  {entry.horseName}
+                </td>
                 {forecasts.map((forecast) => {
                   const selections = forecast.selections;
                   const symbol = selections[entry.horseId];

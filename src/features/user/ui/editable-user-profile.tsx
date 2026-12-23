@@ -83,7 +83,7 @@ export function EditableUserProfile({ user }: EditableUserProfileProps) {
               ref={nameInputRef}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="h-8 w-40 text-sm font-semibold"
+              className="h-10 w-40 font-semibold sm:h-8"
             />
             <Button
               size="icon"

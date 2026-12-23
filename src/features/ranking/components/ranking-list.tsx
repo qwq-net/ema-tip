@@ -98,16 +98,19 @@ export function RankingList({
           ) : (
             ranking.map((user) => {
               const diff = user.balance === '???' ? null : resultDiff(user.balance, distributeAmount, user.totalLoaned);
+              const loanBadge = user.totalLoaned !== undefined && user.totalLoaned > 0 && (
+                <Badge label="借入あり" className="bg-orange-100 text-orange-700" />
+              );
               return (
                 <div
                   key={user.userId}
-                  className={`flex items-center justify-between px-6 py-4 transition-colors ${
+                  className={`flex items-center justify-between gap-3 px-4 py-4 transition-colors sm:px-6 ${
                     user.isCurrentUser ? 'bg-turf-50/70' : 'hover:bg-gray-50'
                   }`}
                 >
-                  <div className="flex items-center gap-4">
+                  <div className="flex min-w-0 items-center gap-3 sm:gap-4">
                     <div
-                      className={`flex h-8 w-8 items-center justify-center rounded-full font-semibold ${
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-semibold ${
                         medalRankClass(user.rank) ?? 'text-text-sub bg-white'
                       }`}
                     >
@@ -115,13 +118,15 @@ export function RankingList({
                     </div>
                     <div className={`font-semibold ${user.isCurrentUser ? 'text-turf-800' : 'text-text-main'}`}>
                       {user.name}
-                      {user.isCurrentUser && <span className="text-turf-600 ml-2 text-sm font-normal">あなた</span>}
+                      {user.isCurrentUser && (
+                        <span className="text-turf-600 ml-2 text-sm font-normal whitespace-nowrap">あなた</span>
+                      )}
+                      {/* 狭い画面では金額が折り返さないように、名前の下へ置く */}
+                      {loanBadge && <div className="mt-1 sm:hidden">{loanBadge}</div>}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    {user.totalLoaned !== undefined && user.totalLoaned > 0 && (
-                      <Badge label="借入あり" className="mr-1 bg-orange-100 text-orange-700" />
-                    )}
+                  <div className="flex shrink-0 items-center gap-3">
+                    {loanBadge && <div className="hidden sm:block">{loanBadge}</div>}
                     <div className="text-right tabular-nums">
                       <div className="text-text-main font-semibold">
                         {user.balance === '???' ? '???' : `${user.balance.toLocaleString('ja-JP')}円`}

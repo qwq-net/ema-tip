@@ -4,7 +4,7 @@
  */
 export function RaceNumberChip({ raceNumber }: { raceNumber: number | null }) {
   return (
-    <span className="rounded-chip flex h-5 w-7 items-center justify-center bg-gray-100 text-sm font-semibold text-gray-600">
+    <span className="rounded-chip flex h-5 w-7 shrink-0 items-center justify-center bg-gray-100 text-sm font-semibold text-gray-600">
       {raceNumber ?? '-'}R
     </span>
   );

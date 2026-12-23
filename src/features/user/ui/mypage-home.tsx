@@ -69,18 +69,20 @@ export function MypageHome({ user }: { user: AuthedSession['user'] }) {
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6">
         {NAV_ITEMS.map(({ href, title, description, icon: Icon }) => (
           <Link key={href} href={href} className="group h-full">
             <Card className="hover:border-turf-400 h-full transition active:scale-[0.98]">
-              <CardContent className="flex flex-col items-center justify-center p-10 text-center">
-                <div className="bg-turf-100 text-turf-800 rounded-surface mb-6 flex h-20 w-20 items-center justify-center">
+              <CardContent className="flex items-center gap-4 p-4 sm:flex-col sm:justify-center sm:gap-0 sm:p-10 sm:text-center">
+                <div className="bg-turf-100 text-turf-800 rounded-surface flex h-14 w-14 shrink-0 items-center justify-center sm:mb-6 sm:h-20 sm:w-20">
                   <Icon size={32} />
                 </div>
-                <CardTitle as="h2" className="text-2xl leading-tight">
-                  {title}
-                </CardTitle>
-                <p className="text-text-sub mt-3 text-sm">{description}</p>
+                <div>
+                  <CardTitle as="h2" className="leading-tight sm:text-2xl">
+                    {title}
+                  </CardTitle>
+                  <p className="text-text-sub mt-1 text-sm sm:mt-3">{description}</p>
+                </div>
               </CardContent>
             </Card>
           </Link>
