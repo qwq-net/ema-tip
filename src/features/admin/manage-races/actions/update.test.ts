@@ -284,7 +284,7 @@ describe('reopenRace', () => {
 
     await expect(reopenRace('123')).resolves.toEqual({
       success: false,
-      error: expect.stringContaining('着順確定済みのレースは再開できません'),
+      error: '先に着順をリセットしてください',
     });
     expect(mockUpdate).not.toHaveBeenCalled();
   });
@@ -312,7 +312,7 @@ describe('setClosingTime', () => {
 
     await expect(setClosingTime('123', 30)).resolves.toEqual({
       success: false,
-      error: '払戻確定済みのレースには締切時刻を設定できません',
+      error: '払戻確定後は設定できません',
     });
 
     const { raceEventEmitter } = await import('@/shared/lib/sse/event-emitter');
@@ -380,7 +380,7 @@ describe('setClosingTime', () => {
 
     await expect(setClosingTime('123', 10)).resolves.toEqual({
       success: false,
-      error: expect.stringContaining('着順確定済みのレースは再開できません'),
+      error: '先に着順をリセットしてください',
     });
     expect(mockUpdate).not.toHaveBeenCalled();
   });

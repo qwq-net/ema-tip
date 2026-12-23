@@ -1,6 +1,6 @@
 'use client';
 
-import { isValidUserName, MAX_NAME_LENGTH, RoleColor, RoleLabel } from '@/entities/user';
+import { getUserNameError, RoleColor, RoleLabel } from '@/entities/user';
 import { updateUserName } from '@/features/user/actions/user-actions';
 import { toast } from '@/shared/lib/toast';
 import { Button, Input } from '@/shared/ui';
@@ -19,6 +19,7 @@ export function EditableUserProfile({ user }: EditableUserProfileProps) {
   const router = useRouter();
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState(user?.name || '');
+  const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
 
@@ -30,10 +31,9 @@ export function EditableUserProfile({ user }: EditableUserProfileProps) {
   if (!user) return null;
 
   const handleSave = async () => {
-    if (!isValidUserName(name)) {
-      toast.error(`${MAX_NAME_LENGTH}文字以内の英数字、ひらがな、カタカナ、漢字のみ使用可能です。`);
-      return;
-    }
+    const nameError = getUserNameError(name);
+    setError(nameError);
+    if (nameError) return;
 
     setIsPending(true);
     const formData = new FormData();
@@ -43,7 +43,7 @@ export function EditableUserProfile({ user }: EditableUserProfileProps) {
     setIsPending(false);
 
     if (result.error) {
-      toast.error(result.error);
+      setError(result.error);
     } else {
       toast.success('ユーザー名を変更しました');
       setIsEditing(false);
@@ -53,6 +53,7 @@ export function EditableUserProfile({ user }: EditableUserProfileProps) {
 
   const handleCancel = () => {
     setName(user.name || '');
+    setError(null);
     setIsEditing(false);
   };
 
@@ -82,7 +83,12 @@ export function EditableUserProfile({ user }: EditableUserProfileProps) {
             <Input
               ref={nameInputRef}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(null);
+              }}
+              aria-label="ユーザー名"
+              aria-invalid={error !== null}
               className="h-10 w-40 font-semibold sm:h-8"
             />
             <Button
@@ -119,6 +125,11 @@ export function EditableUserProfile({ user }: EditableUserProfileProps) {
               <Pencil className="h-4 w-4" />
             </Button>
           </div>
+        )}
+        {error && (
+          <p role="alert" className="text-error mt-1 text-sm">
+            {error}
+          </p>
         )}
       </div>
     </div>

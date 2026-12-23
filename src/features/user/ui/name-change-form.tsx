@@ -1,6 +1,6 @@
 'use client';
 
-import { isValidUserName, MAX_NAME_LENGTH } from '@/entities/user';
+import { getUserNameError } from '@/entities/user';
 import { updateUserOnboarding } from '@/features/user/actions/user-actions';
 import { toast } from '@/shared/lib/toast';
 import { Button, Input } from '@/shared/ui';
@@ -14,10 +14,8 @@ export function NameChangeForm({ initialName }: { initialName: string }) {
   const [name, setName] = useState(initialName);
   const [state, action, isPending] = useActionState(async (_: { error?: string } | null, formData: FormData) => {
     const result = await updateUserOnboarding(formData);
-    if (result.error) {
-      toast.error(result.error);
-      return { error: result.error };
-    }
+    // エラーはボタンの下に出すため、トーストは重ねない
+    if (result.error) return { error: result.error };
     toast.success('ユーザー名を設定しました');
     return null;
   }, null);
@@ -25,11 +23,8 @@ export function NameChangeForm({ initialName }: { initialName: string }) {
   const validateInput = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
     setName(value);
-    if (value && !isValidUserName(value)) {
-      e.target.setCustomValidity(`${MAX_NAME_LENGTH}文字以内の英数字、ひらがな、カタカナ、漢字のみ使用可能です。`);
-    } else {
-      e.target.setCustomValidity('');
-    }
+    // 空欄は required の標準の案内に任せる
+    e.target.setCustomValidity(value ? (getUserNameError(value) ?? '') : '');
   };
 
   return (
@@ -59,7 +54,11 @@ export function NameChangeForm({ initialName }: { initialName: string }) {
         {isPending ? <Loader2 className="animate-spin" /> : null}
         登録
       </Button>
-      {state?.error && <p className="text-error text-sm">{state.error}</p>}
+      {state?.error && (
+        <p role="alert" className="text-error text-sm">
+          {state.error}
+        </p>
+      )}
     </form>
   );
 }

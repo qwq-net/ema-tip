@@ -69,7 +69,7 @@ export function GuestCodeManager({ codes }: { codes: GuestCode[] }) {
   const handleInvalidateUsers = async (code: string) => {
     try {
       await invalidateUsersByCode(code);
-      toast.success('このコードに関連する全てのユーザーを凍結しました。');
+      toast.success('ユーザーを凍結しました');
     } catch (error) {
       console.error(error);
       toast.error('ユーザーの凍結に失敗しました');
@@ -152,7 +152,7 @@ export function GuestCodeManager({ codes }: { codes: GuestCode[] }) {
                         </Button>
                       }
                       title="ゲストコードの無効化"
-                      description="このコードを無効化してもよろしいですか？新規登録ができなくなります。"
+                      description="このコードでの新規登録ができなくなります。"
                       confirmLabel="無効化する"
                       onConfirm={() => handleInvalidateCode(code.code)}
                     />

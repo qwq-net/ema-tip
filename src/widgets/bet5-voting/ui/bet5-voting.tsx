@@ -87,7 +87,7 @@ export function Bet5Voting({
         <div className="space-y-4">
           {closedByRace && (
             <Alert variant="error" icon={AlertCircle}>
-              対象レースが既に締め切られているため、BET5の投票受付は終了しました。
+              対象レースが締め切られました
             </Alert>
           )}
           <Bet5RaceList races={races} readOnly />

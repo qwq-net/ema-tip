@@ -102,7 +102,6 @@ test('2 人のゲスト登録から払戻確定までの一本道', async ({ bro
     await saveAndExpectToast(adminPage, '保存する', '購入可能な馬券種別を更新しました', betTypesCard);
 
     await userPage.goto(`/races/${fx.raceId}`);
-    await expect(userPage.getByText('このレースで購入できるのは')).toBeVisible();
     await expect(userPage.getByRole('button', { name: '3連単', exact: true })).toBeDisabled();
     await expect(userPage.getByRole('button', { name: '単勝', exact: true })).toBeEnabled();
   });
@@ -112,7 +111,6 @@ test('2 人のゲスト登録から払戻確定までの一本道', async ({ bro
     await saveAndExpectToast(adminPage, '保存する', '購入可能な馬券種別を更新しました', betTypesCard);
 
     await userPage.goto(`/races/${fx.raceId}`);
-    await expect(userPage.getByText('このレースで購入できるのは')).toBeHidden();
     await expect(userPage.getByRole('button', { name: '3連単', exact: true })).toBeEnabled();
   });
 

@@ -232,7 +232,7 @@ export async function importRace(params: ImportRaceParams): Promise<ActionResult
       const entryValues = params.horses.map((h) => {
         const horseId = horseIdByName.get(h.name);
         if (!horseId) {
-          throw new ActionError(`馬「${h.name}」の登録に失敗しました`);
+          throw new ActionError(`馬を登録できませんでした\n${h.name}`);
         }
         return {
           horseId,

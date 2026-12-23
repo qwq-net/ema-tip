@@ -45,7 +45,7 @@ export function EventList({ events }: { events: Event[] }) {
                 title="イベントの削除"
                 itemName={event.name}
                 onDelete={deleteEvent.bind(null, event.id)}
-                description={`「${event.name}」とレース、参加者の配布残高・取引履歴を削除します。馬券またはBET5の購入がある場合は削除できません。`}
+                description={`「${event.name}」のレース、配布残高、取引履歴もすべて削除します。`}
               />
             </Td>
           </TableRow>

@@ -83,21 +83,14 @@ export function Bet5VotingForm({ eventId, bet5EventId, races, balance }: Bet5Vot
   const totalCost = points * amount;
 
   const handleCheck = () => {
-    if (!isEveryRaceSelected) {
-      toast.error('全てのレースで少なくとも1頭選択してください');
-      return;
-    }
-
-    if (points === 0) {
-      toast.error('選択が無効です');
-      return;
-    }
-
-    // サーバー側の Bet5UnitAmountSchema と同じ条件。満たさない金額は確認へ進めず、その場で理由を出す
+    // 選択していないレースがあるときと残高不足のときは投票ボタンが無効になるため、ここへは来ない。
+    // 金額はサーバー側の Bet5UnitAmountSchema と同じ条件。満たさなければ確認へ進めず、その場で理由を出す
     if (!Number.isInteger(amount) || amount < 100 || amount % 100 !== 0) {
-      toast.error('投票金額は100円以上、100円単位で入力してください');
+      toast.invalid('100円以上で入力してください');
       return;
     }
+    // 前のエラーを確認画面に重ねない
+    toast.clearError();
     setShowConfirm(true);
   };
 
@@ -126,7 +119,7 @@ export function Bet5VotingForm({ eventId, bet5EventId, races, balance }: Bet5Vot
       });
     } catch (error) {
       // サーバーで投票が済んだ後に応答だけが途切れた場合もここへ来る
-      toast.error('投票の結果を確認できませんでした。もう一度押しても二重には投票されません');
+      toast.error('投票の結果を確認できませんでした\n押し直しても二重に投票されません');
       console.error(error);
     }
   };
@@ -249,8 +242,7 @@ export function Bet5VotingForm({ eventId, bet5EventId, races, balance }: Bet5Vot
         title="投票内容の確認"
         description={
           <>
-            以下の内容で投票します。よろしいですか？
-            <span className="mt-4 block space-y-3 text-left">
+            <span className="block space-y-3 text-left">
               {races.map((race) => {
                 const raceSelections = selections[race.id] ?? [];
                 const selectedHorses = race.entries

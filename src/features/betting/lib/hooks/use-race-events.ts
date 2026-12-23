@@ -2,6 +2,7 @@ import type { SSEMessage } from '@/shared/hooks/use-sse';
 import { useSSE } from '@/shared/hooks/use-sse';
 import type { RaceResultItem, SSERaceOddsUpdatedMessage } from '@/shared/lib/sse/types';
 import { toast } from '@/shared/lib/toast';
+import { formatJST } from '@/shared/utils/date';
 import { useRouter } from 'next/navigation';
 import { useCallback } from 'react';
 
@@ -22,11 +23,13 @@ interface RaceMessageHandlers {
   refresh: () => void;
 }
 
-/** 対象レース宛てと判定済みのメッセージを種別ごとに配る。トーストの文言もここが単一の管理点 */
+/**
+ * 対象レース宛てと判定済みのメッセージを種別ごとに配る。トーストの文言もここが単一の管理点。
+ * 結果の発表だけは画面ごとに見せ方が違うため、ここではトーストを出さず onRaceBroadcast に任せる
+ */
 function dispatchRaceMessage(data: SSEMessage, handlers: RaceMessageHandlers): void {
   switch (data.type) {
     case 'RACE_BROADCAST':
-      toast.success('レース結果が発表されました！');
       handlers.onRaceBroadcast();
       handlers.refresh();
       break;
@@ -34,30 +37,30 @@ function dispatchRaceMessage(data: SSEMessage, handlers: RaceMessageHandlers): v
       handlers.onRaceOddsUpdated(data);
       break;
     case 'RACE_CLOSED':
-      toast.info('投票が締め切られました');
+      toast.live('info', '受付を終了しました');
       handlers.onRaceClosed();
       handlers.refresh();
       break;
     case 'RACE_REOPENED':
-      toast.info('投票受付が再開されました');
+      toast.live('info', '受付を再開しました');
       handlers.onRaceReopened(data.closingAt ?? null);
       handlers.refresh();
       break;
     case 'RACE_TIMER_SET':
-      toast.info('受付時間が設定されました');
+      toast.live('info', `締切は${formatJST(data.closingAt)}です`);
       handlers.onRaceTimerSet(data.closingAt);
       handlers.refresh();
       break;
     case 'RACE_RESULT_UPDATED':
       if (data.results.length > 0) {
-        toast.success('着順が確定しました');
+        toast.live('success', '着順が確定しました');
       } else {
-        toast.info('着順がリセットされました');
+        toast.live('info', '着順がリセットされました');
       }
       handlers.onRaceResultUpdated(data.results);
       break;
     case 'BET_RESTRICTION_UPDATED':
-      toast.info('購入できる馬券種別が変更されました');
+      toast.live('info', '購入できる馬券種別が変更されました');
       handlers.refresh();
       break;
     case 'FORECAST_UPDATED':

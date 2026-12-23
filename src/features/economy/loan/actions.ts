@@ -26,7 +26,7 @@ async function borrowLoanInner(eventId: string) {
   }
 
   if (event.status !== 'ACTIVE') {
-    throw new ActionError('このイベントは現在開催中ではありません');
+    throw new ActionError('イベントは開催中ではありません');
   }
 
   if (!event.loanEnabled) {
@@ -57,7 +57,7 @@ async function borrowLoanInner(eventId: string) {
     });
 
     if (lockedEvent?.status !== 'ACTIVE') {
-      throw new ActionError('このイベントは現在開催中ではありません');
+      throw new ActionError('イベントは開催中ではありません');
     }
 
     if (!lockedEvent.loanEnabled) {

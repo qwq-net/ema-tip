@@ -24,7 +24,7 @@ export async function addAdminDiscordId(discordId: string, label: string) {
     }
 
     if (!DISCORD_ID_PATTERN.test(discordId)) {
-      throw new ActionError('Discord ID は17桁から20桁の数字で入力してください');
+      throw new ActionError('IDは17〜20桁の数字です');
     }
 
     const trimmedLabel = label.trim();

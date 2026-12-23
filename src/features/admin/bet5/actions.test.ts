@@ -25,11 +25,11 @@ beforeEach(() => {
 
 describe('BET5 管理アクションの業務エラー', () => {
   it('createBet5EventAction は業務エラーを throw せず ActionResult で返す', async () => {
-    vi.mocked(createBet5Event).mockRejectedValue(new ActionError('締め切られていないレースのみBET5に設定できます'));
+    vi.mocked(createBet5Event).mockRejectedValue(new ActionError('締切済みのレースは選べません'));
 
     const result = await createBet5EventAction({ eventId: 'event-1', raceIds, initialPot: 5000 });
 
-    expect(result).toEqual({ success: false, error: '締め切られていないレースのみBET5に設定できます' });
+    expect(result).toEqual({ success: false, error: '締切済みのレースは選べません' });
   });
 
   it('calculateBet5PayoutAction は精算できない理由を error に入れて返す', async () => {

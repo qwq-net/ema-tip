@@ -44,7 +44,7 @@ export function RaceDefinitionForm({ initialData, venues, redirectTo }: RaceDefi
   async function handleSubmit(formData: FormData) {
     // NumericInput に min を渡すと打ち直しの途中値まで弾かれるため、下限は送信時に確かめます
     if (distance < 100) {
-      toast.error('距離は 100m 以上で入力してください');
+      toast.invalid('距離は 100m 以上で入力してください');
       return;
     }
     // NumericInput は表示値に桁区切りを入れるため、数値は state から詰め直します

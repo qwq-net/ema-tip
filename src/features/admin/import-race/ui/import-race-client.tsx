@@ -83,19 +83,19 @@ export function ImportRaceClient({ events, venues }: Props) {
   function handleImport() {
     if (!preview) return;
     if (!eventId) {
-      toast.error('イベントを選択してください');
+      toast.invalid('イベントを選択してください');
       return;
     }
     if (!venueId) {
-      toast.error('競馬場を選択してください');
+      toast.invalid('競馬場を選択してください');
       return;
     }
     if (!raceDate) {
-      toast.error('開催日を入力してください');
+      toast.invalid('開催日を入力してください');
       return;
     }
     if (!raceName.trim()) {
-      toast.error('レース名を入力してください');
+      toast.invalid('レース名を入力してください');
       return;
     }
 

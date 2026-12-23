@@ -89,7 +89,7 @@ export function EventForm({ initialData, onSuccess }: EventFormProps) {
     try {
       const types = restrictBetTypes ? BET_TYPE_ORDER.filter((t) => allowedBetTypes.has(t)) : null;
       if (types?.length === 0) {
-        toast.error('馬券種別を1種類以上選択してください');
+        toast.invalid('馬券種別を1種類以上選択してください');
         return;
       }
       formData.set('allowedBetTypes', JSON.stringify(types));

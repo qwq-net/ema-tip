@@ -49,7 +49,7 @@ describe('addAdminDiscordId', () => {
   it('数字以外を含む ID は登録せず理由を返す', async () => {
     const result = await addAdminDiscordId('98844244abc', 'INTERNET');
 
-    expect(result).toEqual({ success: false, error: 'Discord ID は17桁から20桁の数字で入力してください' });
+    expect(result).toEqual({ success: false, error: 'IDは17〜20桁の数字です' });
     expect(db.transaction).not.toHaveBeenCalled();
   });
 

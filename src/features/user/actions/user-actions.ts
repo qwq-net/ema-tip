@@ -1,6 +1,6 @@
 'use server';
 
-import { isValidUserName, MAX_NAME_LENGTH } from '@/entities/user';
+import { getUserNameError } from '@/entities/user';
 import { auth } from '@/shared/config/auth';
 import { db } from '@/shared/db';
 import { users } from '@/shared/db/schema';
@@ -17,9 +17,8 @@ export async function updateUserOnboarding(formData: FormData) {
 
   const name = formString(formData, 'name');
 
-  if (!isValidUserName(name)) {
-    return { error: `無効な名前です。${MAX_NAME_LENGTH}文字以内の英数字、ひらがな、カタカナ、漢字のみ使用可能です。` };
-  }
+  const nameError = getUserNameError(name);
+  if (nameError) return { error: nameError };
 
   try {
     await db
@@ -31,7 +30,7 @@ export async function updateUserOnboarding(formData: FormData) {
       .where(eq(users.id, session.user.id));
   } catch (error) {
     console.error('Failed to update user:', error);
-    return { error: 'ユーザーの更新に失敗しました。もう一度お試しください。' };
+    return { error: '保存できませんでした' };
   }
 
   revalidatePath('/mypage');
@@ -46,9 +45,8 @@ export async function updateUserName(formData: FormData) {
 
   const name = formString(formData, 'name');
 
-  if (!isValidUserName(name)) {
-    return { error: `無効な名前です。${MAX_NAME_LENGTH}文字以内の英数字、ひらがな、カタカナ、漢字のみ使用可能です。` };
-  }
+  const nameError = getUserNameError(name);
+  if (nameError) return { error: nameError };
 
   try {
     await db
@@ -59,7 +57,7 @@ export async function updateUserName(formData: FormData) {
       .where(eq(users.id, session.user.id));
   } catch (error) {
     console.error('Failed to update user:', error);
-    return { error: 'ユーザーの更新に失敗しました。もう一度お試しください。' };
+    return { error: '保存できませんでした' };
   }
 
   revalidatePath('/mypage');

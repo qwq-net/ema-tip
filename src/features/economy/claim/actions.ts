@@ -26,7 +26,7 @@ async function claimEventInner(eventId: string) {
   }
 
   if (event.status !== 'ACTIVE') {
-    throw new ActionError('このイベントは現在開催中ではありません');
+    throw new ActionError('イベントは開催中ではありません');
   }
 
   await db.transaction(async (tx) => {

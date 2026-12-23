@@ -33,9 +33,15 @@ export const VALID_NAME_REGEX = /^[a-zA-Z0-9\u3040-\u309F\u30A0-\u30FF\u4E00-\u9
 /** 表示名の最大文字数。ランキング等のレイアウト崩れ防止。 */
 export const MAX_NAME_LENGTH = 20;
 
-/** 表示名として妥当か。オンボーディング・名前変更で共通に使う。表示名は重複してよく、一意性は問わない。 */
-export function isValidUserName(name: string): boolean {
-  return name.length > 0 && name.length <= MAX_NAME_LENGTH && VALID_NAME_REGEX.test(name);
+/**
+ * 表示名として使えない理由を返す。使えるなら null。
+ * オンボーディング・名前変更で共通に使う。表示名は重複してよく、一意性は問わない。
+ */
+export function getUserNameError(name: string): string | null {
+  if (name.length === 0) return '名前を入力してください';
+  if (name.length > MAX_NAME_LENGTH) return `名前は${MAX_NAME_LENGTH}文字以内にしてください`;
+  if (!VALID_NAME_REGEX.test(name)) return '使えない文字が含まれています';
+  return null;
 }
 
 /** ログインIDに許可する文字。読み上げと打ち間違いを避けるため英数字だけに絞る。 */

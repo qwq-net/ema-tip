@@ -695,7 +695,7 @@ export function RaceResultForm({
         toast.error(result.error);
         return;
       }
-      toast.success('着順を確定し、払戻計算が完了しました', {
+      toast.success('着順を確定しました', {
         icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
       });
       router.refresh();
@@ -715,7 +715,7 @@ export function RaceResultForm({
           return;
         }
         if (!result.data) {
-          toast.info('レース結果はまだ確定していません。しばらく後に再試行してください。');
+          toast.info('結果はまだ確定していません');
           return;
         }
         setNetkeibaResult(result.data);
@@ -742,7 +742,7 @@ export function RaceResultForm({
         toast.error(result.error);
         return;
       }
-      toast.success('着順を確定し、Netkeibaオッズで払戻計算が完了しました', {
+      toast.success('着順を確定しました', {
         icon: <CheckCircle2 className="h-4 w-4 text-green-500" />,
       });
       router.refresh();

@@ -1,7 +1,7 @@
 'use client';
 
 import { checkIpLockStatus, validateGuestRegistration } from '@/features/auth/actions/auth-actions';
-import { getAuthErrorMessage, SIGNUP_ERROR_MESSAGES } from '@/features/auth/lib/error-messages';
+import { getAuthErrorMessage, getIpLockMessage, SIGNUP_ERROR_MESSAGES } from '@/features/auth/lib/error-messages';
 import { useEmojiPassword } from '@/features/auth/lib/use-emoji-password';
 import { EmojiKeypad } from '@/features/auth/ui/emoji-keypad';
 import { GuestAuthTabs } from '@/features/auth/ui/guest-auth-tabs';
@@ -33,7 +33,7 @@ export function GuestSignupClient() {
     }
 
     if (splitGraphemes(password).length < 3) {
-      setError('絵文字パスワードは3文字以上で入力してください');
+      setError('絵文字は3つ以上選んでください');
       return;
     }
 
@@ -43,7 +43,7 @@ export function GuestSignupClient() {
     const ipLockStatus = await checkIpLockStatus();
     if (ipLockStatus.isLocked) {
       setIsLoading(false);
-      setError(`アクセスが制限されています。解除まであと約${ipLockStatus.remainingMinutes}分です。`);
+      setError(getIpLockMessage(ipLockStatus.remainingMinutes));
       return;
     }
 
@@ -51,9 +51,9 @@ export function GuestSignupClient() {
     if (validationResult.error) {
       setIsLoading(false);
       if (validationResult.error === 'RateLimitExceeded') {
-        setError(`アクセスが制限されています。解除まであと約${validationResult.remainingMinutes}分です。`);
+        setError(getIpLockMessage(validationResult.remainingMinutes));
       } else {
-        setError(getAuthErrorMessage(validationResult.error, SIGNUP_ERROR_MESSAGES, 'エラーが発生しました。'));
+        setError(getAuthErrorMessage(validationResult.error, SIGNUP_ERROR_MESSAGES, '登録できませんでした'));
       }
       return;
     }
@@ -71,14 +71,12 @@ export function GuestSignupClient() {
       if (result.error === 'RateLimitExceeded') {
         const postIpLockStatus = await checkIpLockStatus();
         if (postIpLockStatus.isLocked) {
-          setError(
-            `試行回数制限を超えました。一定時間アクセスを制限します。解除まであと約${postIpLockStatus.remainingMinutes}分です。`
-          );
+          setError(getIpLockMessage(postIpLockStatus.remainingMinutes));
           return;
         }
       }
 
-      setError(getAuthErrorMessage(result.error, SIGNUP_ERROR_MESSAGES, `エラーが発生しました: ${result.error}`));
+      setError(getAuthErrorMessage(result.error, SIGNUP_ERROR_MESSAGES, '登録できませんでした'));
     } else {
       router.push('/');
       router.refresh();

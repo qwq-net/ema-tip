@@ -1,7 +1,7 @@
 'use client';
 
 import { checkIpLockStatus } from '@/features/auth/actions/auth-actions';
-import { getAuthErrorMessage, LOGIN_ERROR_MESSAGES } from '@/features/auth/lib/error-messages';
+import { getAuthErrorMessage, getIpLockMessage, LOGIN_ERROR_MESSAGES } from '@/features/auth/lib/error-messages';
 import { useEmojiPassword } from '@/features/auth/lib/use-emoji-password';
 import { EmojiKeypad } from '@/features/auth/ui/emoji-keypad';
 import { GuestAuthTabs } from '@/features/auth/ui/guest-auth-tabs';
@@ -32,7 +32,7 @@ export function GuestLoginClient() {
     }
 
     if (splitGraphemes(password).length < 3) {
-      setError('絵文字パスワードは3文字以上で入力してください');
+      setError('絵文字は3つ以上選んでください');
       return;
     }
 
@@ -42,7 +42,7 @@ export function GuestLoginClient() {
     const ipLockStatus = await checkIpLockStatus();
     if (ipLockStatus.isLocked) {
       setIsLoading(false);
-      setError(`アクセスが制限されています。解除まであと約${ipLockStatus.remainingMinutes}分です。`);
+      setError(getIpLockMessage(ipLockStatus.remainingMinutes));
       return;
     }
 
@@ -57,13 +57,9 @@ export function GuestLoginClient() {
 
       setIsLoading(false);
       if (postIpLockStatus.isLocked) {
-        setError(
-          `試行回数制限を超えました。一定時間アクセスを制限します。解除まであと約${postIpLockStatus.remainingMinutes}分です。`
-        );
+        setError(getIpLockMessage(postIpLockStatus.remainingMinutes));
       } else {
-        setError(
-          getAuthErrorMessage(result.error, LOGIN_ERROR_MESSAGES, `ログインエラーが発生しました: ${result.error}`)
-        );
+        setError(getAuthErrorMessage(result.error, LOGIN_ERROR_MESSAGES, 'ログインできませんでした'));
       }
     } else {
       router.push('/');

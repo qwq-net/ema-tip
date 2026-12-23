@@ -47,7 +47,7 @@ async function resetRaceResultsInner(raceId: string) {
       columns: { id: true },
     });
     if (finalizedBet5) {
-      throw new ActionError('BET5精算済みのイベントに含まれるレースはリセットできません');
+      throw new ActionError('BET5の払戻確定後はリセットできません');
     }
 
     await logAdminAction(tx, session.user, { action: 'race.reset_results', targetId: raceId });

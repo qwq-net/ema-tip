@@ -82,7 +82,7 @@ describe('claimEvent', () => {
 
     await expect(claimEvent(eventId)).resolves.toEqual({
       success: false,
-      error: 'このイベントは現在開催中ではありません',
+      error: 'イベントは開催中ではありません',
     });
   });
 

@@ -83,7 +83,7 @@ export async function createBet5Event({
     throw new ActionError('対象レースが不正です');
   }
   if (targetRaces.some((race) => race.status !== 'SCHEDULED')) {
-    throw new ActionError('締め切られていないレースのみBET5に設定できます');
+    throw new ActionError('締切済みのレースは選べません');
   }
 
   const [bet5Event] = await db
@@ -109,11 +109,11 @@ export async function closeBet5Event(bet5EventId: string) {
   });
 
   if (!current) {
-    throw new ActionError('BET5 event not found');
+    throw new ActionError('BET5が見つかりません');
   }
 
   if (current.status !== 'SCHEDULED') {
-    throw new ActionError('SCHEDULED 状態の BET5 イベントのみ締切できます');
+    throw new ActionError('受付中のBET5だけ締め切れます');
   }
 
   const [updated] = await db
@@ -136,11 +136,11 @@ export async function updateBet5InitialPot(bet5EventId: string, initialPot: numb
   });
 
   if (!current) {
-    throw new ActionError('BET5 event not found');
+    throw new ActionError('BET5が見つかりません');
   }
 
   if (current.status === 'FINALIZED') {
-    throw new ActionError('BET5 event already finalized');
+    throw new ActionError('払戻確定済みです');
   }
 
   const [updated] = await db
@@ -178,7 +178,7 @@ async function assertSelectionsAreEntrants(
   for (const [raceId, horseIds] of selectionsByRace) {
     const entrants = entrantsByRace.get(raceId);
     if (!entrants || !horseIds.every((horseId) => entrants.has(horseId))) {
-      throw new ActionError('出走取消となった馬が含まれています。選択し直してください');
+      throw new ActionError('出走取消の馬が含まれています');
     }
   }
 }
@@ -229,7 +229,7 @@ export async function placeBet5Bet({
       columns: { status: true },
     });
     if (parentEvent?.status !== 'ACTIVE') {
-      throw new ActionError('イベントが開催中ではないため購入できません');
+      throw new ActionError('イベントは開催中ではありません');
     }
 
     // 後出し購入防止: 対象レースのいずれかが締切・確定済みなら、BET5イベントの締切忘れがあっても購入不可
@@ -247,7 +247,7 @@ export async function placeBet5Bet({
       columns: { id: true },
     });
     if (closedRaces.length > 0) {
-      throw new ActionError('対象レースが既に締め切られているため購入できません');
+      throw new ActionError('対象レースが締め切られました');
     }
 
     await assertSelectionsAreEntrants(tx, selectionsByRace, targetRaceIds);
@@ -333,7 +333,7 @@ export async function calculateBet5Payout(bet5EventId: string) {
       },
     });
 
-    if (!bet5Event) throw new ActionError('Event not found');
+    if (!bet5Event) throw new ActionError('BET5が見つかりません');
     if (bet5Event.status === 'FINALIZED') return { success: false, message: '既に払戻確定済みです' };
     // 精算中の購入混入を防ぐため、締切済みのイベントのみ精算できる
     if (bet5Event.status !== 'CLOSED') {
@@ -354,7 +354,7 @@ export async function calculateBet5Payout(bet5EventId: string) {
         winCount: 0,
         dividend: 0,
         totalPot: 0,
-        message: 'Not all races have exactly one winner',
+        message: '1着が1頭に決まっていないレースがあります',
       };
     }
 

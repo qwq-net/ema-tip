@@ -38,7 +38,7 @@ export function ConfirmDeleteButton({ title, itemName, onDelete, redirectTo, des
         </Button>
       }
       title={title}
-      description={description ?? `本当に「${itemName}」を削除してもよろしいですか？この操作は取り消せません。`}
+      description={description ?? `「${itemName}」を削除します。この操作は取り消せません。`}
       confirmLabel="削除する"
       onConfirm={async () => {
         const result = await onDelete();

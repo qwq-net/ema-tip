@@ -23,7 +23,7 @@ export async function updateGuaranteedOdds(raceId: string, guaranteedOdds: Recor
     ]);
     if (!race) throw new ActionError(ADMIN_ERRORS.NOT_FOUND);
     if (race.status === 'FINALIZED' || payout) {
-      throw new ActionError('着順確定済みのレースの保証オッズは変更できません');
+      throw new ActionError('着順確定後は変更できません');
     }
 
     const updated = await db

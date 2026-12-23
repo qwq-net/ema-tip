@@ -201,7 +201,7 @@ describe('placeBets', () => {
     const tooManyCombinations = Array.from({ length: 4897 }, (_, i) => [i + 1]);
     await expect(placeBets({ ...defaultArgs, combinations: tooManyCombinations })).resolves.toEqual({
       success: false,
-      error: '購入点数は4,896点以内にしてください',
+      error: '購入は4,896点までです',
     });
   });
 

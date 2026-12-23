@@ -38,7 +38,7 @@ export async function deleteRace(raceId: string) {
         ),
         columns: { id: true },
       });
-      if (bet5) throw new ActionError('BET5の対象レースです。先にBET5の設定を取り消してください');
+      if (bet5) throw new ActionError('先にBET5の設定を取り消してください');
 
       await tx.delete(raceInstances).where(eq(raceInstances.id, raceId));
       await logAdminAction(tx, session.user, {

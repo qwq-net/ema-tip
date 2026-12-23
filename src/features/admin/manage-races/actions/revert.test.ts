@@ -75,7 +75,7 @@ describe('resetRaceResults', () => {
 
     const result = await resetRaceResults(raceId);
 
-    expect(result).toEqual({ success: false, error: 'BET5精算済みのイベントに含まれるレースはリセットできません' });
+    expect(result).toEqual({ success: false, error: 'BET5の払戻確定後はリセットできません' });
     expect(mockTx.update).not.toHaveBeenCalled();
     expect(mockTx.delete).not.toHaveBeenCalled();
   });

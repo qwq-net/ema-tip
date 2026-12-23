@@ -50,7 +50,7 @@ export function Bet5ConfigForm({ eventId, eventName, defaultInitialPot, races }:
       setSelectedRaces(selectedRaces.filter((id) => id !== raceId));
     } else {
       if (selectedRaces.length >= 5) {
-        toast.error('選択できるのは5レースまでです');
+        toast.invalid('選択できるのは5レースまでです');
         return;
       }
       setSelectedRaces([...selectedRaces, raceId]);
@@ -60,7 +60,7 @@ export function Bet5ConfigForm({ eventId, eventName, defaultInitialPot, races }:
   const handleCreate = async () => {
     const raceIds = selectedInRaceOrder.map((race) => race.id);
     if (!isFiveRaceIds(raceIds)) {
-      toast.error('5つのレースを選択してください');
+      toast.invalid('5つのレースを選択してください');
       return;
     }
 

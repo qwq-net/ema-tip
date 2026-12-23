@@ -148,7 +148,7 @@ describe('calculateBet5Payout', () => {
   it('bet5Event が存在しない場合はエラーをスローする', async () => {
     mockTx.query.bet5Events.findFirst.mockResolvedValue(null);
 
-    await expect(calculateBet5Payout(bet5EventId)).rejects.toThrow('Event not found');
+    await expect(calculateBet5Payout(bet5EventId)).rejects.toThrow('BET5が見つかりません');
   });
 
   it('二重処理ガードとしてすでに FINALIZED の場合は success:false を返す', async () => {
@@ -420,7 +420,7 @@ describe('closeBet5Event', () => {
       status: 'CLOSED',
     });
 
-    await expect(closeBet5Event('bet5-1')).rejects.toThrow('SCHEDULED 状態の BET5 イベントのみ締切できます');
+    await expect(closeBet5Event('bet5-1')).rejects.toThrow('受付中のBET5だけ締め切れます');
   });
 
   it('FINALIZED 状態の場合はエラーをスローする', async () => {
@@ -429,13 +429,13 @@ describe('closeBet5Event', () => {
       status: 'FINALIZED',
     });
 
-    await expect(closeBet5Event('bet5-1')).rejects.toThrow('SCHEDULED 状態の BET5 イベントのみ締切できます');
+    await expect(closeBet5Event('bet5-1')).rejects.toThrow('受付中のBET5だけ締め切れます');
   });
 
   it('存在しない場合はエラーをスローする', async () => {
     (db.query.bet5Events.findFirst as unknown as Mock).mockResolvedValue(null);
 
-    await expect(closeBet5Event('nonexistent')).rejects.toThrow('BET5 event not found');
+    await expect(closeBet5Event('nonexistent')).rejects.toThrow('BET5が見つかりません');
   });
 });
 
@@ -481,7 +481,7 @@ describe('createBet5Event', () => {
       { id: 'race-5', eventId, status: 'CLOSED' },
     ]);
 
-    await expect(createBet5Event({ eventId, raceIds, initialPot: 0 })).rejects.toThrow('締め切られていない');
+    await expect(createBet5Event({ eventId, raceIds, initialPot: 0 })).rejects.toThrow('締切済みのレースは選べません');
     expect(db.insert).not.toHaveBeenCalled();
   });
 

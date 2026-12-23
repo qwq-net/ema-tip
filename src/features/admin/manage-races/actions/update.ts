@@ -20,7 +20,7 @@ async function assertReopenable(raceId: string): Promise<void> {
     columns: { id: true },
   });
   if (existing) {
-    throw new ActionError('着順確定済みのレースは再開できません。先に着順をリセットしてください');
+    throw new ActionError('先に着順をリセットしてください');
   }
 }
 
@@ -169,7 +169,7 @@ export async function setClosingTime(raceId: string, minutes: number) {
       .returning({ id: raceInstances.id });
 
     if (updated.length === 0) {
-      throw new ActionError('払戻確定済みのレースには締切時刻を設定できません');
+      throw new ActionError('払戻確定後は設定できません');
     }
 
     await logAdminAction(db, session.user, { action: 'race.set_closing_time', targetId: raceId, detail: { minutes } });

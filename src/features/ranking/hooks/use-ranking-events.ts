@@ -15,13 +15,13 @@ export function useRankingEvents({ eventId }: UseRankingEventsProps) {
       if (data.type === 'RANKING_UPDATED' && data.eventId === eventId) {
         const mode = data.mode;
         if (mode === 'HIDDEN') {
-          toast.info('ランキングが非公開になりました');
+          toast.live('info', 'ランキングが非公開になりました');
         } else if (mode === 'ANONYMOUS') {
-          toast.info('ランキングが匿名で公開されました');
+          toast.live('info', 'ランキングが匿名で公開されました');
         } else if (mode === 'FULL_WITH_LOAN') {
-          toast.success('ランキングが借金込みで公開されました');
+          toast.live('success', 'ランキングを借金込みで公開しました');
         } else {
-          toast.success('ランキングが公開されました！');
+          toast.live('success', 'ランキングが公開されました！');
         }
 
         router.refresh();

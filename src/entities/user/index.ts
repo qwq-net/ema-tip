@@ -9,8 +9,8 @@ export {
   ROLE_LABELS as RoleLabel,
   VALID_LOGIN_ID_REGEX,
   VALID_NAME_REGEX,
+  getUserNameError,
   isValidLoginId,
-  isValidUserName,
   type Role,
 } from './constants';
 export { LogoutButton } from './ui/logout-button';

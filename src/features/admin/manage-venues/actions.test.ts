@@ -38,7 +38,7 @@ describe('deleteVenue', () => {
 
     const result = await deleteVenue('venue-1');
 
-    expect(result).toEqual({ success: false, error: 'レースまたはレースマスタで使用中の競馬場は削除できません' });
+    expect(result).toEqual({ success: false, error: '使用中の競馬場は削除できません' });
     expect(db.delete).not.toHaveBeenCalled();
   });
 

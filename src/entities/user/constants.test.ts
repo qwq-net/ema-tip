@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidLoginId, isValidUserName } from './constants';
+import { getUserNameError, isValidLoginId } from './constants';
 
 describe('isValidLoginId', () => {
   it('半角英数字だけのIDを通す', () => {
@@ -22,10 +22,15 @@ describe('isValidLoginId', () => {
   });
 });
 
-describe('isValidUserName', () => {
+describe('getUserNameError', () => {
   it('英数字とかなカナ漢字を通し、記号と空白を弾く', () => {
-    expect(isValidUserName('えま太郎')).toBe(true);
-    expect(isValidUserName('ema 太郎')).toBe(false);
-    expect(isValidUserName('')).toBe(false);
+    expect(getUserNameError('えま太郎')).toBeNull();
+    expect(getUserNameError('ema 太郎')).toBe('使えない文字が含まれています');
+    expect(getUserNameError('')).toBe('名前を入力してください');
+  });
+
+  it('20文字までを通す', () => {
+    expect(getUserNameError('え'.repeat(20))).toBeNull();
+    expect(getUserNameError('え'.repeat(21))).toBe('名前は20文字以内にしてください');
   });
 });

@@ -300,7 +300,7 @@ export function EntryDnd({ raceId, availableHorses: initialAvailable, existingEn
   // insertBeforeId のエントリの直前に挿入する。省略時は末尾に追加
   const addToEntries = (horse: Horse, insertBeforeId?: string) => {
     if (entries.length >= MAX_HORSES_PER_RACE) {
-      toast.error(`出走馬は${MAX_HORSES_PER_RACE}頭までです`);
+      toast.invalid(`出走馬は${MAX_HORSES_PER_RACE}頭までです`);
       return;
     }
 
@@ -339,7 +339,7 @@ export function EntryDnd({ raceId, availableHorses: initialAvailable, existingEn
     const selected = available.filter((horse) => selectedAvailableIds.has(horse.id));
     if (selected.length === 0) return;
     if (entries.length + selected.length > MAX_HORSES_PER_RACE) {
-      toast.error(`出走馬は${MAX_HORSES_PER_RACE}頭までです`);
+      toast.invalid(`出走馬は${MAX_HORSES_PER_RACE}頭までです`);
       return;
     }
     setEntries((previous) => [...previous, ...selected]);

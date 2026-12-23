@@ -9,13 +9,7 @@ import { usePurchaseRequestId } from '@/features/betting/hooks/use-purchase-requ
 import { formatRemainingTime, useRaceTimer } from '@/features/betting/hooks/use-race-timer';
 import type { getRaceOdds } from '@/features/betting/logic/odds';
 import { getBetTypeColumnLabels } from '@/features/betting/model/bet-types';
-import {
-  isPurchaseTypeAllowed,
-  PURCHASE_TYPE_LABELS,
-  PURCHASE_TYPE_ORDER,
-  type PurchaseType,
-  toBetTypes,
-} from '@/features/betting/model/purchase-types';
+import { type PurchaseType, toBetTypes } from '@/features/betting/model/purchase-types';
 import { BetHelpDialog } from '@/features/betting/ui/bet-help-dialog';
 import { BetSummaryFooter } from '@/features/betting/ui/bet-summary-footer';
 import { BetTypeSelector } from '@/features/betting/ui/bet-type-selector';
@@ -356,26 +350,9 @@ function OddsPendingAlert({
   if (fixedOddsMode || odds?.updatedAt) return null;
   return (
     <Alert variant="info" icon={Info}>
-      まだ購入がないため、オッズは確定していません。的中したときの倍率は保証オッズが下限になります。
+      まだ購入がなく、オッズは未確定です
     </Alert>
   );
-}
-
-// 購入確定前のバリデーション。エラーメッセージを返し、問題なければ null を返す。
-function validateBetSubmission(betCount: number, amount: number, totalAmount: number, balance: number): string | null {
-  if (betCount === 0) {
-    return '馬を選択してください';
-  }
-
-  if (amount < 100) {
-    return '100円以上で入力してください';
-  }
-
-  if (totalAmount > balance) {
-    return '残高が不足しています';
-  }
-
-  return null;
 }
 
 /** 確認画面に出す点数。応援は何を買うのかが伝わるように、単勝と複勝の点数を分けて書く。 */
@@ -422,7 +399,10 @@ export function BetTable({
   });
 
   const { odds, oddsDeltas, oddsVersion, connectionStatus } = useRaceOddsData(raceId, initialOdds, fixedOddsMode, {
-    onRaceBroadcast: () => router.push(`/races/${raceId}/standby`),
+    onRaceBroadcast: () => {
+      toast.live('success', 'レース結果が発表されました！');
+      router.push(`/races/${raceId}/standby`);
+    },
     onRaceClosed: () => setIsClosed(true),
     onRaceReopened: (newClosingAt) => {
       setIsClosed(false);
@@ -459,11 +439,13 @@ export function BetTable({
   const isSelectionLocked = isClosed || isPending;
 
   const handleSubmitRequest = () => {
-    const error = validateBetSubmission(betCount, amount, totalAmount, balance);
-    if (error) {
-      toast.error(error);
+    // 馬の未選択と残高不足は確定ボタンが無効になるため、ここへは来ない
+    if (amount < 100) {
+      toast.invalid('100円以上で入力してください');
       return;
     }
+    // 前のエラーを確認画面に重ねない
+    toast.clearError();
     setShowBetConfirm(true);
   };
 
@@ -495,7 +477,7 @@ export function BetTable({
       });
     } catch {
       // サーバーで購入が済んだ後に応答だけが途切れた場合もここへ来る
-      toast.error('購入の結果を確認できませんでした。もう一度押しても二重には購入されません');
+      toast.error('購入の結果を確認できませんでした\n押し直しても二重に購入されません');
     }
   };
 
@@ -550,16 +532,6 @@ export function BetTable({
         </Alert>
       )}
       <OddsPendingAlert fixedOddsMode={fixedOddsMode} odds={odds} />
-      {allowedBetTypes && (
-        <div className="rounded-control bg-primary/5 text-primary ring-primary/10 flex items-center gap-2 p-3 text-sm font-semibold ring-1">
-          <Info className="h-4 w-4 shrink-0" />
-          このレースで購入できるのは{' '}
-          {PURCHASE_TYPE_ORDER.filter((t) => isPurchaseTypeAllowed(t, allowedBetTypes))
-            .map((t) => PURCHASE_TYPE_LABELS[t])
-            .join('・')}{' '}
-          です
-        </div>
-      )}
       <div className="space-y-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <BetTypeSelector betType={betType} onBetTypeChange={handleBetTypeChange} allowedBetTypes={allowedBetTypes} />

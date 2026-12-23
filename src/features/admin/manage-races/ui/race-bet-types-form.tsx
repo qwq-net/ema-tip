@@ -36,7 +36,7 @@ export function RaceBetTypesForm({ raceId, initialTypes, eventDefaultTypes }: Ra
   const handleSave = () => {
     const types = isCustom ? BET_TYPE_ORDER.filter((t) => selected.has(t)) : null;
     if (types?.length === 0) {
-      toast.error('1種類以上選択してください');
+      toast.invalid('1種類以上選択してください');
       return;
     }
     startTransition(async () => {

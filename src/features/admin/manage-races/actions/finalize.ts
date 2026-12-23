@@ -228,7 +228,7 @@ async function finalizeRaceInner(
     const finishedEntries = raceEntriesWithInfo.flatMap((e) => {
       if (e.finishPosition === null) return [];
       if (e.horseNumber === null || e.bracketNumber === null) {
-        throw new ActionError(`${e.horse.name} に着順が入っていますが、馬番または枠番が設定されていません`);
+        throw new ActionError(`馬番か枠番が未設定の馬がいます\n${e.horse.name}`);
       }
       return [
         {

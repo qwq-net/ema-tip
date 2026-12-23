@@ -82,7 +82,7 @@ function parsePlaceBetsArgs(args: PlaceBetsArgs): PlaceBetsArgs {
   }
 
   if (combinations.length > MAX_COMBINATIONS) {
-    throw new ActionError(`購入点数は${MAX_COMBINATIONS.toLocaleString('ja-JP')}点以内にしてください`);
+    throw new ActionError(`購入は${MAX_COMBINATIONS.toLocaleString('ja-JP')}点までです`);
   }
   return parsed.data;
 }

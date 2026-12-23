@@ -111,7 +111,7 @@ export function HorseTagList({ tags }: HorseTagListProps) {
                               </button>
                             }
                             title="タグの削除"
-                            description={`本当に「${tag.content}」を削除してもよろしいですか？`}
+                            description={`「${tag.content}」を削除します。`}
                             confirmLabel="削除する"
                             onConfirm={() => handleDelete(tag.id)}
                           />
