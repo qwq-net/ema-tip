@@ -4,6 +4,7 @@ import { getDefaultGuaranteedOdds, resolveGuaranteedOdds } from '@/entities/race
 import { getEntriesForRace, getRaceById } from '@/features/admin/manage-entries/actions';
 import { getUserBetGroupsForRace } from '@/features/betting/actions';
 import { isGuaranteedBet } from '@/features/betting/lib/guaranteed';
+import { mergeSupportGroups } from '@/features/betting/lib/merge-support-groups';
 import { requireLoginPage } from '@/shared/utils/admin';
 import { RaceStandby } from '@/widgets/race-standby/ui/race-standby';
 import { notFound } from 'next/navigation';
@@ -97,6 +98,7 @@ export default async function RaceStandbyPage({ params }: { params: Promise<{ id
     return {
       id: group.id,
       type: group.type,
+      supportId: group.supportId,
       totalAmount: group.totalAmount,
       createdAt: group.createdAt,
       bets: group.bets.map((bet) => {
@@ -169,7 +171,7 @@ export default async function RaceStandbyPage({ params }: { params: Promise<{ id
         isFinalized,
         initialResults,
         initialRanking,
-        ticketGroups,
+        ticketGroups: mergeSupportGroups(ticketGroups),
         fixedOddsMode: race.fixedOddsMode,
         // 投票画面の頭数表示と揃え、取消・除外馬を除いた出走頭数を渡す
         entryCount: entries.filter((entry) => entry.status === 'ENTRANT').length,

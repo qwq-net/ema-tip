@@ -12,7 +12,7 @@ export const E2E = {
   adminLoginId: 'e2eadmin',
   guestName: 'E2Eゲスト太郎',
   guestLoginId: 'e2etaro',
-  // 馬番2を買って外れる2人目。的中者と同じコードで登録し、LOST と残高不変を検証する
+  // 的中者と同じコードで登録する2人目。2着の馬番2を応援で買って複勝だけを当て、5着の馬番5の複勝を外す
   loserName: 'E2Eゲスト次郎',
   loserLoginId: 'e2ejiro',
   guestCode: 'E2ECODE',
@@ -22,7 +22,7 @@ export const E2E = {
   password: '🐶🐶🐶',
   distributeAmount: 10000,
   betAmount: 100,
-  // guaranteedOdds win 2.0 固定なので、的中payoutは 100円 × 2.0 = 200円 で決定的になる
+  // guaranteedOdds は単勝も複勝も 2.0 固定なので、的中payoutは 100円 × 2.0 = 200円 で決定的になる
   expectedPayout: 200,
 } as const;
 
@@ -34,12 +34,10 @@ function createSql() {
 export interface Fixtures {
   raceId: string;
   eventId: string;
-  horse1Name: string;
-  horse2Name: string;
 }
 
 // 管理者・ゲストコード・ACTIVEイベント・SCHEDULEDレース・出走馬5頭を作って ID を返す。
-// 出走馬はシード済みの horse を先頭から流用し、馬番1と馬番2の馬名を購入操作のラベル特定に使う
+// 出走馬はシード済みの horse を先頭から流用する
 export async function setupFixtures(): Promise<Fixtures> {
   const sql = createSql();
   try {
@@ -66,12 +64,12 @@ export async function setupFixtures(): Promise<Fixtures> {
     const [venue] = await sql`SELECT id FROM venue LIMIT 1`;
     if (!venue) throw new Error('venue がありません。task db:seed を先に実行してください');
 
-    const horses = await sql`SELECT id, name FROM horse ORDER BY name LIMIT 5`;
+    const horses = await sql`SELECT id FROM horse ORDER BY name LIMIT 5`;
     if (horses.length < 5) throw new Error('horse が5頭未満です。task db:seed を先に実行してください');
 
     const [race] = await sql`
       INSERT INTO race_instance (event_id, venue_id, date, name, race_number, distance, surface, status, guaranteed_odds)
-      VALUES (${event!.id}, ${venue.id}, CURRENT_DATE, ${E2E.raceName}, 1, 1600, '芝', 'SCHEDULED', ${sql.json({ win: 2 })})
+      VALUES (${event!.id}, ${venue.id}, CURRENT_DATE, ${E2E.raceName}, 1, 1600, '芝', 'SCHEDULED', ${sql.json({ win: 2, place: 2 })})
       RETURNING id
     `;
 
@@ -82,7 +80,7 @@ export async function setupFixtures(): Promise<Fixtures> {
       `;
     }
 
-    return { raceId: race!.id, eventId: event!.id, horse1Name: horses[0]!.name, horse2Name: horses[1]!.name };
+    return { raceId: race!.id, eventId: event!.id };
   } finally {
     await sql.end();
   }
@@ -161,14 +159,14 @@ export async function fetchSettlementState(eventId: string, raceId: string, logi
       WHERE u.login_id = ${loginId} AND w.event_id = ${eventId}
     `;
     const bets = await sql`
-      SELECT b.status, b.payout FROM bet b
+      SELECT b.details->>'type' AS type, b.status, b.payout FROM bet b
       JOIN "user" u ON u.id = b.user_id
       WHERE u.login_id = ${loginId} AND b.race_id = ${raceId}
-      ORDER BY b.created_at
+      ORDER BY b.created_at, type
     `;
     return {
       balance: wallet ? Number(wallet.balance) : null,
-      bets: bets.map((b) => ({ status: String(b.status), payout: Number(b.payout ?? 0) })),
+      bets: bets.map((b) => ({ type: String(b.type), status: String(b.status), payout: Number(b.payout ?? 0) })),
     };
   } finally {
     await sql.end();

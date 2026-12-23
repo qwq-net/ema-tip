@@ -1,6 +1,7 @@
 import type { BetType } from '@/entities/bet';
 import { BET_TYPES, calculateBetCount } from '@/entities/bet';
 import { getBetTypeColumnCount } from '@/features/betting/model/bet-types';
+import { isPurchaseTypeAllowed, type PurchaseType, toBetTypes } from '@/features/betting/model/purchase-types';
 import { useState } from 'react';
 
 interface Entry {
@@ -16,7 +17,7 @@ interface UseBetSelectionsProps {
 }
 
 export function useBetSelections({ entries, allowedBetTypes }: UseBetSelectionsProps) {
-  const [betType, setBetType] = useState<BetType>(allowedBetTypes?.[0] ?? BET_TYPES.WIN);
+  const [betType, setBetType] = useState<PurchaseType>(allowedBetTypes?.[0] ?? BET_TYPES.WIN);
   const [selections, setSelections] = useState<Set<number>[]>([new Set(), new Set(), new Set()]);
   const [amount, setAmount] = useState<number>(100);
   // ボックス購入モード。ON の間は1回のチェック操作が全列へ同時に入り、
@@ -49,18 +50,22 @@ export function useBetSelections({ entries, allowedBetTypes }: UseBetSelectionsP
   // 選択中の種別が SSE 経由の制限変更で許可外になった場合、許可済みの先頭種別へ切り替える。
   // 表示だけ無効化すると許可外の選択が残ったまま購入エラーになる
   const [fallbackBetType] = allowedBetTypes ?? [];
-  if (fallbackBetType !== undefined && !allowedBetTypes?.includes(betType)) {
+  if (fallbackBetType !== undefined && !isPurchaseTypeAllowed(betType, allowedBetTypes ?? null)) {
     setBetType(fallbackBetType);
     setSelections([new Set(), new Set(), new Set()]);
   }
 
   const selectionsArray = selections.slice(0, columnCount).map((s) => Array.from(s));
-  const betCount = calculateBetCount(selectionsArray, betType, bracketHorseCount);
+  // 応援は 1 頭につき単勝と複勝の 2 点になるため、記録する券種ごとに数えて足す
+  const betCount = toBetTypes(betType).reduce(
+    (sum, type) => sum + calculateBetCount(selectionsArray, type, bracketHorseCount),
+    0
+  );
   const totalAmount = betCount * amount;
 
   // 券種を切り替えたら選択とボックスモードを初期化する。ボックスを残すと単勝や複勝を経由して
   // 2列以上の券種へ戻ったとき、操作していないのに突然ボックスへ切り替わる
-  const handleBetTypeChange = (newType: BetType) => {
+  const handleBetTypeChange = (newType: PurchaseType) => {
     setBetType(newType);
     setSelections([new Set(), new Set(), new Set()]);
     setBoxMode(false);

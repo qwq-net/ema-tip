@@ -1,10 +1,15 @@
 import type { BetType } from '@/entities/bet';
-import { BET_TYPE_LABELS, BET_TYPE_ORDER } from '@/entities/bet';
+import {
+  isPurchaseTypeAllowed,
+  PURCHASE_TYPE_LABELS,
+  PURCHASE_TYPE_ORDER,
+  type PurchaseType,
+} from '@/features/betting/model/purchase-types';
 import { Button } from '@/shared/ui';
 
 interface BetTypeSelectorProps {
-  betType: BetType;
-  onBetTypeChange: (type: BetType) => void;
+  betType: PurchaseType;
+  onBetTypeChange: (type: PurchaseType) => void;
   // null は全種別購入可。配列のときは含まれない種別を無効化する
   allowedBetTypes?: BetType[] | null;
 }
@@ -17,9 +22,9 @@ function betTypeButtonClass(isSelected: boolean, isAllowed: boolean): string {
 
 export function BetTypeSelector({ betType, onBetTypeChange, allowedBetTypes }: BetTypeSelectorProps) {
   return (
-    <div className="rounded-surface grid grid-cols-4 gap-2 bg-gray-100 p-2 sm:flex sm:flex-wrap">
-      {BET_TYPE_ORDER.map((type) => {
-        const isAllowed = !allowedBetTypes || allowedBetTypes.includes(type);
+    <div className="rounded-surface grid grid-cols-5 gap-2 bg-gray-100 p-2 sm:flex sm:flex-wrap">
+      {PURCHASE_TYPE_ORDER.map((type) => {
+        const isAllowed = isPurchaseTypeAllowed(type, allowedBetTypes ?? null);
         return (
           <Button
             key={type}
@@ -30,7 +35,7 @@ export function BetTypeSelector({ betType, onBetTypeChange, allowedBetTypes }: B
             variant={betType === type ? 'primary' : 'ghost'}
             className={`rounded-control px-0 py-2 text-sm font-semibold transition sm:px-4 ${betTypeButtonClass(betType === type, isAllowed)}`}
           >
-            {BET_TYPE_LABELS[type]}
+            {PURCHASE_TYPE_LABELS[type]}
           </Button>
         );
       })}

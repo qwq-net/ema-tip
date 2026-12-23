@@ -39,12 +39,12 @@ export const BET_TYPE_LABELS = {
 export const BET_TYPE_DESCRIPTIONS = {
   [BET_TYPES.WIN]: '1着の馬を当てます',
   [BET_TYPES.PLACE]: '3着までに入る馬を当てます',
-  [BET_TYPES.BRACKET_QUINELLA]: '1着と2着の枠を当てます。順番は問いません',
-  [BET_TYPES.QUINELLA]: '1着と2着の馬を当てます。順番は問いません',
-  [BET_TYPES.WIDE]: '3着までに入る2頭を当てます。順番は問いません',
+  [BET_TYPES.BRACKET_QUINELLA]: '1着と2着の枠を順不同で当てます',
+  [BET_TYPES.QUINELLA]: '1着と2着を順不同で当てます',
+  [BET_TYPES.WIDE]: '3着までに入る2頭を当てます',
   [BET_TYPES.EXACTA]: '1着と2着を着順どおりに当てます',
   [BET_TYPES.TRIFECTA]: '1着から3着を着順どおりに当てます',
-  [BET_TYPES.TRIO]: '1着から3着の馬を当てます。順番は問いません',
+  [BET_TYPES.TRIO]: '1着から3着を順不同で当てます',
 } satisfies Record<BetType, string>;
 
 export const BET_TYPE_SELECTION_COUNTS = {

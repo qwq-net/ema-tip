@@ -8,6 +8,13 @@ import { useBetSelections } from '@/features/betting/hooks/use-bet-selections';
 import { formatRemainingTime, useRaceTimer } from '@/features/betting/hooks/use-race-timer';
 import type { getRaceOdds } from '@/features/betting/logic/odds';
 import { getBetTypeColumnLabels } from '@/features/betting/model/bet-types';
+import {
+  isPurchaseTypeAllowed,
+  PURCHASE_TYPE_LABELS,
+  PURCHASE_TYPE_ORDER,
+  type PurchaseType,
+  toBetTypes,
+} from '@/features/betting/model/purchase-types';
 import { BetHelpDialog } from '@/features/betting/ui/bet-help-dialog';
 import { BetSummaryFooter } from '@/features/betting/ui/bet-summary-footer';
 import { BetTypeSelector } from '@/features/betting/ui/bet-type-selector';
@@ -370,6 +377,13 @@ function validateBetSubmission(betCount: number, amount: number, totalAmount: nu
   return null;
 }
 
+/** 確認画面に出す点数。応援は何を買うのかが伝わるように、単勝と複勝の点数を分けて書く。 */
+function describeBetCount(betType: PurchaseType, betCount: number): string {
+  const recordedBetTypes = toBetTypes(betType);
+  if (recordedBetTypes.length === 1) return `${betCount}点`;
+  return recordedBetTypes.map((type) => `${BET_TYPE_LABELS[type]}${betCount / recordedBetTypes.length}点`).join('・');
+}
+
 interface BetTableProps {
   raceId: string;
   walletId: string;
@@ -452,7 +466,7 @@ export function BetTable({
   };
 
   const handleSubmit = async () => {
-    const validCombinations = getValidBetCombinations(selectionsArray, betType, bracketHorseCount);
+    const validCombinations = getValidBetCombinations(selectionsArray, toBetTypes(betType)[0], bracketHorseCount);
 
     try {
       const result = await placeBets({
@@ -479,7 +493,7 @@ export function BetTable({
 
   const isBracketType = betType === BET_TYPES.BRACKET_QUINELLA;
 
-  // 狭い画面の 2 段目に複勝オッズまで並べられるのは、選択列が 1 本の単勝と複勝だけ
+  // 狭い画面の 2 段目に複勝オッズまで並べられるのは、選択列が 1 本の単勝・複勝・応援だけ
   const showPlaceOdds = columnCount === 1;
 
   // 馬番の無い出走馬は選択も購入もできないため行にしない。
@@ -531,7 +545,11 @@ export function BetTable({
       {allowedBetTypes && (
         <div className="rounded-control bg-primary/5 text-primary ring-primary/10 flex items-center gap-2 p-3 text-sm font-semibold ring-1">
           <Info className="h-4 w-4 shrink-0" />
-          このレースで購入できるのは {allowedBetTypes.map((t) => BET_TYPE_LABELS[t]).join('・')} です
+          このレースで購入できるのは{' '}
+          {PURCHASE_TYPE_ORDER.filter((t) => isPurchaseTypeAllowed(t, allowedBetTypes))
+            .map((t) => PURCHASE_TYPE_LABELS[t])
+            .join('・')}{' '}
+          です
         </div>
       )}
       <div className="space-y-4">
@@ -545,7 +563,7 @@ export function BetTable({
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <OddsStatus fixedOddsMode={fixedOddsMode} updatedAt={odds?.updatedAt} oddsVersion={oddsVersion} />
-            {/* 単勝・複勝では無効化して見せたままにする。券種切替のたびに消すと行の高さが変わり
+            {/* 単勝・複勝・応援では無効化して見せたままにする。券種切替のたびに消すと行の高さが変わり
             レイアウトシフトが起きるため、券種セレクタの許可外表示と同じく非表示にはしない */}
             <div
               role="group"
@@ -685,7 +703,7 @@ export function BetTable({
         title="馬券を購入しますか？"
         description={
           <>
-            {betCount}点・合計{' '}
+            {describeBetCount(betType, betCount)}・合計{' '}
             <span className="text-text-main font-semibold">{totalAmount.toLocaleString('ja-JP')}円</span> を購入します。
           </>
         }

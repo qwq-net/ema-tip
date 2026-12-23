@@ -21,25 +21,36 @@ test.afterAll(async () => {
   await cleanupFixtures();
 });
 
-// 指定馬番の単勝を 100 円買い、トーストと残高減算を確認する。
+// 選択列の見出しは券種で変わるため、券種のボタン名と組で渡す
+const PURCHASES = {
+  win: { button: '単勝', column: '1着候補', points: 1 },
+  place: { button: '複勝', column: '3着以内候補', points: 1 },
+  // 応援は 1 頭につき単勝と複勝を 1 点ずつ買う
+  support: { button: '応援', column: '応援', points: 2 },
+} as const;
+
+// 指定馬番を 1 点 100 円で買い、トーストと残高減算を確認する。買った後の残高を返す。
 // オッズ更新は SSE で届く。購読が確立する前に買うと通知が捨てられて人気表示が出ないため、
 // SSE の応答を待ってから買う。開発サーバーは初回アクセスでルートをコンパイルするため、コールドスタートの CI で数秒遅れる
-async function buyWin(page: Page, horseNumber: number, horseName: string, balanceBefore: number) {
+async function buy(page: Page, type: keyof typeof PURCHASES, horseNumber: number, balanceBefore: number) {
+  const { button, column, points } = PURCHASES[type];
   const sseConnected = page.waitForResponse(
     (response) => response.url().includes('/api/events/race-status') && response.status() === 200,
     { timeout: 30_000 }
   );
   await page.goto(`/races/${fx.raceId}`);
   await sseConnected;
-  await page.getByRole('checkbox', { name: `1着候補 に${horseName}(${horseNumber}番)を選択` }).check();
+  await page.getByRole('button', { name: button, exact: true }).click();
+  await page.getByRole('checkbox', { name: new RegExp(`^${column} に.+\\(${horseNumber}番\\)を選択$`) }).check();
   await page.getByRole('button', { name: '購入確定' }).click();
   await page.getByRole('button', { name: '購入する' }).click();
   await expect(page.getByText('円分の馬券を購入しました')).toBeVisible();
 
   // 購入アクションは revalidatePath を持たず、画面反映は呼び手の router.refresh だけが担う。
   // 反映経路の退行を検出するため、トーストに加えて残高の減算まで検証する
-  const balanceAfter = (balanceBefore - E2E.betAmount).toLocaleString('ja-JP');
-  await expect(page.getByText(`${balanceAfter}円`)).toBeVisible();
+  const balanceAfter = balanceBefore - E2E.betAmount * points;
+  await expect(page.getByText(`${balanceAfter.toLocaleString('ja-JP')}円`)).toBeVisible();
+  return balanceAfter;
 }
 
 test('2 人のゲスト登録から払戻確定までの一本道', async ({ browser }) => {
@@ -54,16 +65,17 @@ test('2 人のゲスト登録から払戻確定までの一本道', async ({ bro
   });
 
   await test.step('太郎が馬番1の単勝を100円購入', async () => {
-    await buyWin(userPage, 1, fx.horse1Name, E2E.distributeAmount);
+    await buy(userPage, 'win', 1, E2E.distributeAmount);
     // 唯一のベットなので馬番1が1番人気になる。SSE経由のオッズ更新で人気表示が届くことも兼ねて検証する
     // 狭い画面用の表示も DOM にあるため、見えている方に絞る
     await expect(userPage.getByText('1人気').filter({ visible: true })).toBeVisible();
   });
 
-  await test.step('次郎が同じコードで登録して参加し、馬番2の単勝を100円購入', async () => {
+  await test.step('次郎が同じコードで登録して参加し、馬番2の応援と馬番5の複勝を購入', async () => {
     await signupGuest(loserPage, E2E.loserLoginId, E2E.loserName);
     await joinEvent(loserPage);
-    await buyWin(loserPage, 2, fx.horse2Name, E2E.distributeAmount);
+    const balance = await buy(loserPage, 'support', 2, E2E.distributeAmount);
+    await buy(loserPage, 'place', 5, balance);
   });
 
   const adminContext = await browser.newContext();
@@ -161,7 +173,12 @@ test('2 人のゲスト登録から払戻確定までの一本道', async ({ bro
     await expect(userPage.getByText('的中', { exact: true })).toHaveCount(0);
     await expect(loserPage.getByText('不的中', { exact: true })).toHaveCount(0);
 
-    // 初期並びのまま確定すると馬番1が1着になり、太郎の単勝が的中し次郎は外れる
+    // 記録は単勝と複勝に分かれていても、買ったときの応援 1 件として見せる
+    const supportTicket = loserPage.getByRole('button', { name: /応援/ });
+    await expect(supportTicket).toContainText('100円 × 2点 = 200円');
+    await expect(loserPage.getByText('単勝', { exact: true })).toHaveCount(0);
+
+    // 初期並びのまま確定すると馬番順の着順になる。太郎は単勝が的中し、次郎は応援の複勝だけが的中して馬番5は外れる
     const finalizeButton = adminPage.getByRole('button', { name: '着順を確定する' });
     await expect(finalizeButton).toBeEnabled({ timeout: 30_000 });
     await finalizeButton.click();
@@ -177,17 +194,23 @@ test('2 人のゲスト登録から払戻確定までの一本道', async ({ bro
     // RACE_BROADCAST が両者に届き、router.refresh で購入馬券の判定が更新される
     await expect(userPage.getByText('的中', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
     await expect(loserPage.getByText('不的中', { exact: true }).first()).toBeVisible({ timeout: 30_000 });
+    // 結果モーダルが開いている間は背後が読み上げ対象から外れ、役割では引けないため、文字で確かめる
+    await expect(loserPage.getByText(`+${E2E.expectedPayout}円`)).toBeVisible();
   });
 
   await test.step('DB で的中と不的中の金額を検証', async () => {
     const winner = await fetchSettlementState(fx.eventId, fx.raceId, E2E.guestLoginId);
-    expect(winner.bets).toEqual([{ status: 'HIT', payout: E2E.expectedPayout }]);
+    expect(winner.bets).toEqual([{ type: 'win', status: 'HIT', payout: E2E.expectedPayout }]);
     // 最終残高 = 配布 - 購入 + 払戻 + 途中で借りた融資(配布と同額)
     expect(winner.balance).toBe(E2E.distributeAmount - E2E.betAmount + E2E.expectedPayout + E2E.distributeAmount);
 
     const loser = await fetchSettlementState(fx.eventId, fx.raceId, E2E.loserLoginId);
-    expect(loser.bets).toEqual([{ status: 'LOST', payout: 0 }]);
-    expect(loser.balance).toBe(E2E.distributeAmount - E2E.betAmount);
+    expect(loser.bets).toEqual([
+      { type: 'place', status: 'HIT', payout: E2E.expectedPayout },
+      { type: 'win', status: 'LOST', payout: 0 },
+      { type: 'place', status: 'LOST', payout: 0 },
+    ]);
+    expect(loser.balance).toBe(E2E.distributeAmount - E2E.betAmount * 3 + E2E.expectedPayout);
   });
 
   await userContext.close();

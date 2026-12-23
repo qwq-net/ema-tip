@@ -1,6 +1,10 @@
 'use client';
 
-import { BET_TYPE_DESCRIPTIONS, BET_TYPE_LABELS, BET_TYPE_ORDER } from '@/entities/bet';
+import {
+  PURCHASE_TYPE_DESCRIPTIONS,
+  PURCHASE_TYPE_LABELS,
+  PURCHASE_TYPE_ORDER,
+} from '@/features/betting/model/purchase-types';
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/shared/ui';
 import { CircleHelp } from 'lucide-react';
 
@@ -9,9 +13,9 @@ interface HelpItem {
   description: string;
 }
 
-const BET_TYPE_ITEMS: HelpItem[] = BET_TYPE_ORDER.map((type) => ({
-  label: BET_TYPE_LABELS[type],
-  description: BET_TYPE_DESCRIPTIONS[type],
+const PURCHASE_TYPE_ITEMS: HelpItem[] = PURCHASE_TYPE_ORDER.map((type) => ({
+  label: PURCHASE_TYPE_LABELS[type],
+  description: PURCHASE_TYPE_DESCRIPTIONS[type],
 }));
 
 const SELECTION_MODE_ITEMS: HelpItem[] = [
@@ -51,7 +55,7 @@ export function BetHelpDialog() {
           買い方ヘルプ
         </DialogTitle>
         <DialogDescription className="sr-only">券種ごとの当て方と、通常・ボックスの違い</DialogDescription>
-        <HelpList items={BET_TYPE_ITEMS} />
+        <HelpList items={PURCHASE_TYPE_ITEMS} />
         <div className="border-t border-gray-200 pt-4">
           <HelpList items={SELECTION_MODE_ITEMS} />
         </div>

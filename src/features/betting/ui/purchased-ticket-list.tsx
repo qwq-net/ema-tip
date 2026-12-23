@@ -1,9 +1,10 @@
 'use client';
 
 import type { BetType } from '@/entities/bet';
-import { BET_TYPE_LABELS } from '@/entities/bet';
 import type { CompressedRow } from '@/features/betting/lib/compress-selections';
 import { compressBetSelections } from '@/features/betting/lib/compress-selections';
+import { listProvisionalPayouts, selectionKey } from '@/features/betting/lib/provisional-payouts';
+import { PURCHASE_TYPE_LABELS, type PurchaseType } from '@/features/betting/model/purchase-types';
 import { Badge, EmptyState } from '@/shared/ui';
 import { getBracketColor } from '@/shared/utils/bracket';
 import { cn } from '@/shared/utils/cn';
@@ -31,7 +32,8 @@ interface BetTicket {
 
 interface BetGroup {
   id: string;
-  type: BetType;
+  /** 応援のときは、bets に同じ馬の単勝と複勝が両方入る。 */
+  type: PurchaseType;
   totalAmount: number;
   createdAt: Date;
   bets: BetTicket[];
@@ -155,9 +157,7 @@ function TicketGroupItem({ group, fixedOddsMode }: { group: BetGroup; fixedOddsM
   const [isOpen, setIsOpen] = useState(true);
 
   const groupPayout = group.bets.reduce((sum, bet) => sum + (bet.payout ?? 0), 0);
-  const provisionalPayouts = group.bets.flatMap((bet) =>
-    bet.status === 'PENDING' && bet.odds ? [Math.floor(bet.amount * parseFloat(bet.odds))] : []
-  );
+  const provisionalPayouts = listProvisionalPayouts(group.type, group.bets);
 
   const hasProvisional = provisionalPayouts.length > 0;
   const minProvisional = Math.min(...provisionalPayouts);
@@ -190,8 +190,10 @@ function TicketGroupItem({ group, fixedOddsMode }: { group: BetGroup; fixedOddsM
     });
   });
 
-  const winningBets = group.bets.filter((bet) => bet.status === 'HIT');
-  const otherBets = group.bets.filter((bet) => bet.status !== 'HIT');
+  // 応援では同じ馬の複勝だけが当たることがある。馬が的中と不的中の両方の行に並ばないよう、買い目の単位で分ける
+  const winningSelections = new Set(group.bets.filter((bet) => bet.status === 'HIT').map(selectionKey));
+  const winningBets = group.bets.filter((bet) => winningSelections.has(selectionKey(bet)));
+  const otherBets = group.bets.filter((bet) => !winningSelections.has(selectionKey(bet)));
 
   let compressedRows: CompressedRow[];
 
@@ -237,7 +239,7 @@ function TicketGroupItem({ group, fixedOddsMode }: { group: BetGroup; fixedOddsM
             )}
           </span>
           <span className="flex items-center gap-2">
-            <span className="text-text-main font-semibold whitespace-nowrap">{BET_TYPE_LABELS[group.type]}</span>
+            <span className="text-text-main font-semibold whitespace-nowrap">{PURCHASE_TYPE_LABELS[group.type]}</span>
             {getGroupStatusBadge()}
             {hasGuaranteedHit && (
               <Badge variant="status" label="保証オッズ適用" className="bg-turf-100 text-turf-800" />
