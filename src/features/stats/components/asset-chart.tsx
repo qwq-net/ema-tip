@@ -115,7 +115,7 @@ export function AssetChart({ data }: AssetChartProps) {
             dataKey="balance"
             stroke={crossesZero ? `url(#${chartId}-splitColor)` : solidColor}
             fill={crossesZero ? `url(#${chartId}-splitFill)` : solidColor}
-            fillOpacity={crossesZero ? undefined : 0.3}
+            fillOpacity={crossesZero ? 0.6 : 0.3}
             strokeWidth={2}
             dot={
               showDots

@@ -13,7 +13,7 @@ const Bet5UnitAmountSchema = z
   .number()
   .int()
   .min(100)
-  .refine((value) => value % 100 === 0, { message: 'unitAmount must be a multiple of 100' });
+  .refine((value) => value % 100 === 0, { error: 'unitAmount must be a multiple of 100' });
 
 // BET5 の投票を行う。本番では throw のメッセージがマスクされるため、
 // 締切済み・残高不足などの想定内エラーは throw せず { success: false, error } で返す。
