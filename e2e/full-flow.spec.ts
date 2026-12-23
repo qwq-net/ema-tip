@@ -151,6 +151,8 @@ test('2 人のゲスト登録から払戻確定までの一本道', async ({ bro
 
     // goto も reload もしない。SSE の RACE_CLOSED が届いて router.refresh されることを待つ
     await expect(userPage.getByText('このレースは受付を終了しました')).toBeVisible({ timeout: 30_000 });
+    // 次に開く画面を示すため、開いたままの画面でも結果待機のボタンが鼓動へ切り替わる
+    await expect(userPage.getByRole('link', { name: '馬券確認・結果待機' })).toHaveCSS('animation-name', 'heartbeat');
   });
 
   await test.step('着順確定と払戻確定が待機画面へページ遷移なしで届く', async () => {

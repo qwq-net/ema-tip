@@ -8,12 +8,11 @@ import { LoanBanner } from '@/features/economy/loan/ui/loan-banner';
 import { getEventWallets, WalletMissingCard } from '@/features/economy/wallet';
 import { getForecastsByRaceId } from '@/features/forecasts/actions';
 import { ForecastDisplay } from '@/features/forecasts/components/ForecastDisplay';
-import { RankingButton } from '@/features/ranking/components/ranking-button';
-import { Button, EmptyState } from '@/shared/ui';
+import { EmptyState } from '@/shared/ui';
 import { PageContainer } from '@/shared/ui/layout/page-container';
 import { requireLoginPage } from '@/shared/utils/admin';
+import { RaceDetailActions } from '@/widgets/race-detail/ui/race-detail-actions';
 import { Loader2 } from 'lucide-react';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache, type ComponentProps, Suspense } from 'react';
 
@@ -132,14 +131,12 @@ export default async function RacePage({ params }: { params: Promise<{ id: strin
         distance={race.distance}
         entrantCount={entries.filter((e) => e.status === 'ENTRANT').length}
         actions={
-          <>
-            <RankingButton eventId={race.eventId} size="md" />
-            <Button variant="outline" asChild>
-              <Link href={`/races/${id}/standby`} title="締切後はこのページで結果をお待ちください">
-                購入馬券確認・結果待機
-              </Link>
-            </Button>
-          </>
+          <RaceDetailActions
+            eventId={race.eventId}
+            raceId={race.id}
+            status={race.status}
+            closingAt={race.closingAt ? race.closingAt.toISOString() : null}
+          />
         }
       />
 
