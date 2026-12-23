@@ -1,7 +1,8 @@
 'use client';
 
 import type { BetType } from '@/entities/bet';
-import { BET_TYPE_LABELS, BET_TYPE_ORDER } from '@/entities/bet';
+import { BET_TYPE_ORDER } from '@/entities/bet';
+import { BetTypeCheckboxes } from '@/features/admin/shared/ui/bet-type-checkboxes';
 import { toast } from '@/shared/lib/toast';
 import { Checkbox, Input, Label, NumericInput, SubmitButton, Textarea } from '@/shared/ui';
 import { todayJST } from '@/shared/utils/date';
@@ -20,6 +21,7 @@ interface EventFormProps {
     loanThresholdPercent: number;
     date: string;
     defaultAllowedBetTypes: BetType[] | null;
+    supportBetEnabled: boolean;
   };
   onSuccess?: (() => void) | undefined;
 }
@@ -33,6 +35,7 @@ interface EventFormValues {
   loanThresholdPercent: number;
   restrictBetTypes: boolean;
   allowedBetTypes: Set<BetType>;
+  supportBetEnabled: boolean;
 }
 
 /**
@@ -48,6 +51,7 @@ function getInitialValues(initialData: EventFormProps['initialData']): EventForm
     loanThresholdPercent: 30,
     restrictBetTypes: false,
     allowedBetTypes: new Set(BET_TYPE_ORDER),
+    supportBetEnabled: true,
   };
   if (!initialData) return defaults;
 
@@ -59,6 +63,7 @@ function getInitialValues(initialData: EventFormProps['initialData']): EventForm
     loanThresholdPercent: initialData.loanThresholdPercent,
     restrictBetTypes: initialData.defaultAllowedBetTypes !== null,
     allowedBetTypes: new Set(initialData.defaultAllowedBetTypes ?? BET_TYPE_ORDER),
+    supportBetEnabled: initialData.supportBetEnabled,
   };
 }
 
@@ -72,6 +77,7 @@ export function EventForm({ initialData, onSuccess }: EventFormProps) {
   const [loanThresholdPercent, setLoanThresholdPercent] = useState(initialValues.loanThresholdPercent);
   const [restrictBetTypes, setRestrictBetTypes] = useState(initialValues.restrictBetTypes);
   const [allowedBetTypes, setAllowedBetTypes] = useState<Set<BetType>>(initialValues.allowedBetTypes);
+  const [supportBetEnabled, setSupportBetEnabled] = useState(initialValues.supportBetEnabled);
 
   const toggleBetType = (type: BetType) => {
     setAllowedBetTypes((prev) => {
@@ -93,6 +99,7 @@ export function EventForm({ initialData, onSuccess }: EventFormProps) {
         return;
       }
       formData.set('allowedBetTypes', JSON.stringify(types));
+      formData.set('supportBetEnabled', String(supportBetEnabled));
       formData.set('distributeAmount', distributeAmount.toString());
       formData.set('loanEnabled', String(loanEnabled));
       formData.set('loanThresholdPercent', loanThresholdPercent.toString());
@@ -114,6 +121,7 @@ export function EventForm({ initialData, onSuccess }: EventFormProps) {
         setLoanAmount(null);
         setRestrictBetTypes(false);
         setAllowedBetTypes(new Set(BET_TYPE_ORDER));
+        setSupportBetEnabled(true);
         toast.success('イベントを作成しました');
       }
       onSuccess?.();
@@ -230,17 +238,12 @@ export function EventForm({ initialData, onSuccess }: EventFormProps) {
         </div>
 
         {restrictBetTypes && (
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {BET_TYPE_ORDER.map((type) => (
-              <label
-                key={type}
-                className="rounded-control text-text-main flex items-center gap-2 border border-gray-300 bg-white px-3 py-2 text-sm"
-              >
-                <Checkbox checked={allowedBetTypes.has(type)} onCheckedChange={() => toggleBetType(type)} />
-                {BET_TYPE_LABELS[type]}
-              </label>
-            ))}
-          </div>
+          <BetTypeCheckboxes
+            selected={allowedBetTypes}
+            onToggle={toggleBetType}
+            supportBetEnabled={supportBetEnabled}
+            onSupportBetEnabledChange={setSupportBetEnabled}
+          />
         )}
       </div>
 

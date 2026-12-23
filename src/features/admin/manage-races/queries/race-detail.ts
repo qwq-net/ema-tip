@@ -1,4 +1,4 @@
-import { toAllowedBetTypes } from '@/entities/bet';
+import { toAllowedBetTypes, toAllowedPurchaseTypes } from '@/entities/bet';
 import { getPayoutResults } from '@/entities/race/actions';
 import { getDefaultGuaranteedOdds } from '@/entities/race/lib/guaranteed-odds';
 import { getRaceById } from '@/features/admin/manage-entries/actions';
@@ -72,7 +72,10 @@ export async function getRaceDetailData(raceId: string) {
     oddsUpdatedAt: oddsRecord?.updatedAt,
     bet5Event,
     raceAllowed: toAllowedBetTypes(raceTypeRows.map((r) => r.betType)),
-    eventDefault: toAllowedBetTypes(eventTypeRows.map((r) => r.betType)),
+    eventDefault: toAllowedPurchaseTypes({
+      betTypes: eventTypeRows.map((r) => r.betType),
+      supportBetEnabled: race.event.supportBetEnabled,
+    }),
     defaultGuaranteedOdds,
   };
 }

@@ -61,6 +61,7 @@ describe('placeBets', () => {
     status: 'SCHEDULED',
     closingAt: null,
     eventId,
+    supportBetEnabled: true,
   };
 
   const mockWallet = {
@@ -112,7 +113,11 @@ describe('placeBets', () => {
       cb(mockTx)
     );
     (db.query.raceInstances.findFirst as unknown as Mock).mockResolvedValue(mockRace);
-    (db.query.events.findFirst as unknown as Mock).mockResolvedValue({ id: eventId, status: 'ACTIVE' });
+    (db.query.events.findFirst as unknown as Mock).mockResolvedValue({
+      id: eventId,
+      status: 'ACTIVE',
+      supportBetEnabled: true,
+    });
     (db.query.wallets.findFirst as unknown as Mock).mockResolvedValue(mockWallet);
     (db.query.raceEntries.findMany as unknown as Mock).mockResolvedValue(
       Array.from({ length: 8 }, (_, i) => ({
@@ -162,6 +167,22 @@ describe('placeBets', () => {
 
     const result = await placeBets(defaultArgs);
     expect(result.success).toBe(true);
+  });
+
+  it('単勝と複勝を売っていても、応援を無効にしたレースでは応援だけを拒否する', async () => {
+    const { requireUser } = await import('@/shared/utils/admin');
+    (requireUser as unknown as Mock).mockResolvedValue({ user: { id: userId } });
+    (db.query.raceInstances.findFirst as unknown as Mock).mockResolvedValue({ ...mockRace, supportBetEnabled: false });
+    (db.query.raceAllowedBetTypes.findMany as unknown as Mock).mockResolvedValue([
+      { betType: 'win' },
+      { betType: 'place' },
+    ]);
+
+    await expect(placeBets({ ...defaultArgs, betType: 'support' })).resolves.toEqual({
+      success: false,
+      error: ADMIN_ERRORS.BET_TYPE_NOT_ALLOWED,
+    });
+    await expect(placeBets(defaultArgs)).resolves.toMatchObject({ success: true });
   });
 
   it('組み合わせが空の場合は INVALID_INPUT エラーをスローする', async () => {

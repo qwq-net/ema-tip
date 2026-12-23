@@ -63,6 +63,8 @@ export const raceInstances = pgTable(
     guaranteedOdds: jsonb('guaranteed_odds').$type<Record<string, number>>(),
     netkeibaUrl: text('netkeiba_url'),
     fixedOddsMode: boolean('fixed_odds_mode').notNull().default(false),
+    // 応援馬券を売るか。race_allowed_bet_type の行があるレースだけで使い、なければイベントの設定に従う
+    supportBetEnabled: boolean('support_bet_enabled').notNull().default(true),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true })
       .defaultNow()

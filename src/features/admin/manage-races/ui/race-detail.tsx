@@ -142,9 +142,10 @@ export function RaceDetail({
         />
       )}
       <RaceBetTypesForm
-        key={`bet-types-${JSON.stringify(raceAllowed)}`}
+        key={`bet-types-${JSON.stringify([raceAllowed, race.supportBetEnabled])}`}
         raceId={race.id}
         initialTypes={raceAllowed}
+        initialSupportBetEnabled={race.supportBetEnabled}
         eventDefaultTypes={eventDefault}
       />
     </>

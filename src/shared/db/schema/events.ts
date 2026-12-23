@@ -26,6 +26,8 @@ export const events = pgTable(
     loanEnabled: boolean('loan_enabled').default(true).notNull(),
     // 融資バナーの発生条件。残高が配布額のこの割合以下になると対象になる
     loanThresholdPercent: integer('loan_threshold_percent').default(30).notNull(),
+    // 応援馬券を売るか。event_default_allowed_bet_type の行があるときだけ使う
+    supportBetEnabled: boolean('support_bet_enabled').default(true).notNull(),
     carryoverAmount: bigint('carryover_amount', { mode: 'number' }).default(0).notNull(),
     status: eventStatusEnum('status').default('SCHEDULED').notNull(),
     rankingDisplayMode: rankingDisplayModeEnum('ranking_display_mode').default('HIDDEN').notNull(),

@@ -28,13 +28,16 @@ describe('updateRaceAllowedBetTypes', () => {
 
   const mockDeleteWhere = vi.fn().mockResolvedValue(undefined);
   const mockInsertValues = vi.fn().mockResolvedValue(undefined);
+  const mockUpdateSet = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) });
   const mockTx = {
+    update: vi.fn(),
     delete: vi.fn(),
     insert: vi.fn(),
   };
 
   beforeEach(async () => {
     vi.clearAllMocks();
+    mockTx.update.mockReturnValue({ set: mockUpdateSet });
     mockTx.delete.mockReturnValue({ where: mockDeleteWhere });
     mockTx.insert.mockReturnValue({ values: mockInsertValues });
     (db.transaction as unknown as Mock).mockImplementation(async (cb: (tx: typeof mockTx) => Promise<void>) =>
@@ -48,13 +51,13 @@ describe('updateRaceAllowedBetTypes', () => {
     const { requireAdmin } = await import('@/shared/utils/admin');
     (requireAdmin as unknown as Mock).mockRejectedValue(new Error(ADMIN_ERRORS.UNAUTHORIZED));
 
-    await expect(updateRaceAllowedBetTypes(raceId, ['win'])).rejects.toThrow(ADMIN_ERRORS.UNAUTHORIZED);
+    await expect(updateRaceAllowedBetTypes(raceId, ['win'], true)).rejects.toThrow(ADMIN_ERRORS.UNAUTHORIZED);
   });
 
   it('null は全行削除のみを行い SSE を emit する', async () => {
     const { raceEventEmitter } = await import('@/shared/lib/sse/event-emitter');
 
-    await updateRaceAllowedBetTypes(raceId, null);
+    await updateRaceAllowedBetTypes(raceId, null, true);
 
     expect(mockTx.delete).toHaveBeenCalledTimes(1);
     expect(mockTx.insert).not.toHaveBeenCalled();
@@ -62,7 +65,7 @@ describe('updateRaceAllowedBetTypes', () => {
   });
 
   it('配列は削除後に表示順で insert する', async () => {
-    await updateRaceAllowedBetTypes(raceId, ['trifecta', 'win']);
+    await updateRaceAllowedBetTypes(raceId, ['trifecta', 'win'], true);
 
     expect(mockTx.delete).toHaveBeenCalledTimes(1);
     expect(mockInsertValues).toHaveBeenCalledWith([
@@ -71,11 +74,21 @@ describe('updateRaceAllowedBetTypes', () => {
     ]);
   });
 
+  it('応援の可否を保存し、制限を解除したときは有効へ戻す', async () => {
+    await updateRaceAllowedBetTypes(raceId, ['win', 'place'], false);
+    expect(mockUpdateSet).toHaveBeenLastCalledWith({ supportBetEnabled: false });
+
+    await updateRaceAllowedBetTypes(raceId, null, false);
+    expect(mockUpdateSet).toHaveBeenLastCalledWith({ supportBetEnabled: true });
+  });
+
   it('空配列は INVALID_INPUT エラーをスローする', async () => {
-    await expect(updateRaceAllowedBetTypes(raceId, [])).rejects.toThrow(ADMIN_ERRORS.INVALID_INPUT);
+    await expect(updateRaceAllowedBetTypes(raceId, [], true)).rejects.toThrow(ADMIN_ERRORS.INVALID_INPUT);
   });
 
   it('不正な種別を含む場合は INVALID_INPUT エラーをスローする', async () => {
-    await expect(updateRaceAllowedBetTypes(raceId, ['single' as never])).rejects.toThrow(ADMIN_ERRORS.INVALID_INPUT);
+    await expect(updateRaceAllowedBetTypes(raceId, ['single' as never], true)).rejects.toThrow(
+      ADMIN_ERRORS.INVALID_INPUT
+    );
   });
 });

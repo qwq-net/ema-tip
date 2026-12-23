@@ -1,7 +1,6 @@
-import type { BetType } from '@/entities/bet';
-import { BET_TYPES, calculateBetCount } from '@/entities/bet';
+import type { PurchaseType } from '@/entities/bet';
+import { BET_TYPES, calculateBetCount, isPurchaseTypeAllowed, toBetTypes } from '@/entities/bet';
 import { getBetTypeColumnCount } from '@/features/betting/model/bet-types';
-import { isPurchaseTypeAllowed, type PurchaseType, toBetTypes } from '@/features/betting/model/purchase-types';
 import { useState } from 'react';
 
 interface Entry {
@@ -13,11 +12,11 @@ interface Entry {
 interface UseBetSelectionsProps {
   entries: Entry[];
   // null は全種別購入可。配列のときは含まれる種別しか選択できない
-  allowedBetTypes?: BetType[] | null;
+  allowedPurchaseTypes?: PurchaseType[] | null;
 }
 
-export function useBetSelections({ entries, allowedBetTypes }: UseBetSelectionsProps) {
-  const [betType, setBetType] = useState<PurchaseType>(allowedBetTypes?.[0] ?? BET_TYPES.WIN);
+export function useBetSelections({ entries, allowedPurchaseTypes }: UseBetSelectionsProps) {
+  const [betType, setBetType] = useState<PurchaseType>(allowedPurchaseTypes?.[0] ?? BET_TYPES.WIN);
   const [selections, setSelections] = useState<Set<number>[]>([new Set(), new Set(), new Set()]);
   const [amount, setAmount] = useState<number>(100);
   // ボックス購入モード。ON の間は1回のチェック操作が全列へ同時に入り、
@@ -49,9 +48,9 @@ export function useBetSelections({ entries, allowedBetTypes }: UseBetSelectionsP
 
   // 選択中の種別が SSE 経由の制限変更で許可外になった場合、許可済みの先頭種別へ切り替える。
   // 表示だけ無効化すると許可外の選択が残ったまま購入エラーになる
-  const [fallbackBetType] = allowedBetTypes ?? [];
-  if (fallbackBetType !== undefined && !isPurchaseTypeAllowed(betType, allowedBetTypes ?? null)) {
-    setBetType(fallbackBetType);
+  const [fallbackType] = allowedPurchaseTypes ?? [];
+  if (fallbackType !== undefined && !isPurchaseTypeAllowed(betType, allowedPurchaseTypes ?? null)) {
+    setBetType(fallbackType);
     setSelections([new Set(), new Set(), new Set()]);
   }
 

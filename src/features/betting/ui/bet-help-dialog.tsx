@@ -1,8 +1,8 @@
 'use client';
 
-import { BET_TYPES } from '@/entities/bet';
+import type { PurchaseType } from '@/entities/bet';
+import { BET_TYPES, PURCHASE_TYPE_DESCRIPTIONS } from '@/entities/bet';
 import { getBetTypeColumnLabels } from '@/features/betting/model/bet-types';
-import { PURCHASE_TYPE_DESCRIPTIONS, type PurchaseType } from '@/features/betting/model/purchase-types';
 import { BetHelpIllustration } from '@/features/betting/ui/bet-help-illustration';
 import { BetTypeSelector } from '@/features/betting/ui/bet-type-selector';
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/shared/ui';

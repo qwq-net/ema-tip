@@ -1,4 +1,4 @@
-import { getAllowedBetTypesForRace } from '@/entities/bet/actions';
+import { getAllowedPurchaseTypesForRace } from '@/entities/bet/actions';
 import { getDefaultGuaranteedOdds, resolveGuaranteedOdds } from '@/entities/race/lib/guaranteed-odds';
 import { RacePageHeader } from '@/entities/race/ui/race-page-header';
 import { getEntriesForRace, getRaceById } from '@/features/admin/manage-entries/actions';
@@ -95,7 +95,7 @@ export default async function RacePage({ params }: { params: Promise<{ id: strin
     notFound();
   }
 
-  const allowedBetTypes = await getAllowedBetTypesForRace(race.id, race.eventId);
+  const allowedPurchaseTypes = await getAllowedPurchaseTypesForRace(race.id, race.eventId);
 
   const wallet = wallets.find((w) => w.eventId === race.eventId);
 
@@ -160,7 +160,7 @@ export default async function RacePage({ params }: { params: Promise<{ id: strin
         initialOdds={initialOdds}
         fixedOddsMode={race.fixedOddsMode}
         guaranteedOdds={resolveGuaranteedOdds(defaultGuaranteedOdds, race.guaranteedOdds)}
-        allowedBetTypes={allowedBetTypes}
+        allowedPurchaseTypes={allowedPurchaseTypes}
       />
 
       <Suspense fallback={<EmptyState icon={Loader2} title="予想・見解を読み込み中..." />}>

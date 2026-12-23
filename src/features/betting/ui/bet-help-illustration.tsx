@@ -1,5 +1,5 @@
-import { BET_TYPE_LABELS, BET_TYPES, type BetType, type Finisher, getWinningCombinations } from '@/entities/bet';
-import { type PurchaseType, SUPPORT_PURCHASE, toBetTypes } from '@/features/betting/model/purchase-types';
+import type { BetType, Finisher, PurchaseType } from '@/entities/bet';
+import { BET_TYPES, BET_TYPE_LABELS, SUPPORT_PURCHASE, getWinningCombinations, toBetTypes } from '@/entities/bet';
 import { BetHelpHorse, type HorsePlacement } from '@/features/betting/ui/bet-help-horse';
 import { getBracketColor } from '@/shared/utils/bracket';
 import { cn } from '@/shared/utils/cn';

@@ -1,5 +1,5 @@
-import type { BetType } from '@/entities/bet';
-import { type PurchaseType, SUPPORT_PURCHASE } from '@/features/betting/model/purchase-types';
+import type { BetType, PurchaseType } from '@/entities/bet';
+import { SUPPORT_PURCHASE } from '@/entities/bet';
 
 interface PurchaseGroup {
   type: BetType;

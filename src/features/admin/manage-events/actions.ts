@@ -1,6 +1,6 @@
 'use server';
 
-import { BET_TYPE_ORDER, toAllowedBetTypes } from '@/entities/bet';
+import { BET_TYPE_ORDER, toAllowedBetTypes, toAllowedPurchaseTypes } from '@/entities/bet';
 import { db } from '@/shared/db';
 import { eventDefaultAllowedBetTypes, events, raceAllowedBetTypes, raceInstances, wallets } from '@/shared/db/schema';
 import { RACE_EVENTS, raceEventEmitter } from '@/shared/lib/sse/event-emitter';
@@ -34,12 +34,19 @@ const eventSchema = z.object({
     },
     z.array(z.enum(BET_TYPE_ORDER)).min(1).nullable()
   ),
+  supportBetEnabled: z.string().transform((value) => value === 'true'),
 });
+
+// 制限なしは全種類を売る状態。画面から隠れる応援の設定も有効へ戻し、次に制限したときの初期状態をそろえる
+const eventInputSchema = eventSchema.transform((data) => ({
+  ...data,
+  supportBetEnabled: data.allowedBetTypes === null || data.supportBetEnabled,
+}));
 
 export async function createEvent(formData: FormData) {
   await requireAdmin();
 
-  const parse = eventSchema.safeParse({
+  const parse = eventInputSchema.safeParse({
     name: formData.get('name'),
     description: formString(formData, 'description') || undefined,
     distributeAmount: formData.get('distributeAmount'),
@@ -48,6 +55,7 @@ export async function createEvent(formData: FormData) {
     loanThresholdPercent: formData.get('loanThresholdPercent'),
     date: formData.get('date'),
     allowedBetTypes: formData.get('allowedBetTypes'),
+    supportBetEnabled: formData.get('supportBetEnabled'),
   });
 
   if (!parse.success) {
@@ -74,6 +82,7 @@ export async function createEvent(formData: FormData) {
         loanAmount: parse.data.loanAmount ?? null,
         loanEnabled: parse.data.loanEnabled,
         loanThresholdPercent: parse.data.loanThresholdPercent,
+        supportBetEnabled: parse.data.supportBetEnabled,
       })
       .returning({ id: events.id });
     const created = firstRow(insertedEvents, 'イベント');
@@ -114,7 +123,7 @@ export async function updateEvent(id: string, formData: FormData) {
   return runAction(async () => {
     await requireAdmin();
 
-    const parse = eventSchema.safeParse({
+    const parse = eventInputSchema.safeParse({
       name: formData.get('name'),
       description: formString(formData, 'description') || undefined,
       distributeAmount: formData.get('distributeAmount'),
@@ -123,6 +132,7 @@ export async function updateEvent(id: string, formData: FormData) {
       loanThresholdPercent: formData.get('loanThresholdPercent'),
       date: formData.get('date'),
       allowedBetTypes: formData.get('allowedBetTypes'),
+      supportBetEnabled: formData.get('supportBetEnabled'),
     });
 
     if (!parse.success) {
@@ -130,7 +140,10 @@ export async function updateEvent(id: string, formData: FormData) {
     }
 
     // ウォレットは参加時点の配布金額で作られる。参加者がいる状態で変えると収支の基準が全員分ずれるため、変更は参加者が出る前だけ受け付ける
-    const current = await db.query.events.findFirst({ where: eq(events.id, id), columns: { distributeAmount: true } });
+    const current = await db.query.events.findFirst({
+      where: eq(events.id, id),
+      columns: { distributeAmount: true, supportBetEnabled: true },
+    });
     if (!current) {
       throw new ActionError('イベントが見つかりません');
     }
@@ -141,7 +154,7 @@ export async function updateEvent(id: string, formData: FormData) {
       }
     }
 
-    // 保存のたびに全レースページへ通知が飛ぶのを避けるため、種別が実際に変わったときだけ emit する
+    // 保存のたびに全レースページへ通知が飛ぶのを避けるため、利用者が選べる種類が実際に変わったときだけ emit する
     const before = await db
       .select({ betType: eventDefaultAllowedBetTypes.betType })
       .from(eventDefaultAllowedBetTypes)
@@ -157,6 +170,7 @@ export async function updateEvent(id: string, formData: FormData) {
           loanAmount: parse.data.loanAmount ?? null,
           loanEnabled: parse.data.loanEnabled,
           loanThresholdPercent: parse.data.loanThresholdPercent,
+          supportBetEnabled: parse.data.supportBetEnabled,
           date: parse.data.date,
         })
         .where(eq(events.id, id));
@@ -169,10 +183,15 @@ export async function updateEvent(id: string, formData: FormData) {
       }
     });
 
-    const beforeSet = new Set(before.map((r) => r.betType));
-    const afterList = parse.data.allowedBetTypes ?? [];
-    const isChanged = beforeSet.size !== afterList.length || afterList.some((t) => !beforeSet.has(t));
-    if (isChanged) {
+    const beforeTypes = toAllowedPurchaseTypes({
+      betTypes: before.map((r) => r.betType),
+      supportBetEnabled: current.supportBetEnabled,
+    });
+    const afterTypes = toAllowedPurchaseTypes({
+      betTypes: parse.data.allowedBetTypes ?? [],
+      supportBetEnabled: parse.data.supportBetEnabled,
+    });
+    if (JSON.stringify(beforeTypes) !== JSON.stringify(afterTypes)) {
       await notifyDefaultBetTypesChanged(id);
     }
 

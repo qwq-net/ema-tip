@@ -1,7 +1,15 @@
 'use server';
 
-import type { BetType } from '@/entities/bet';
-import { BET_TYPE_SELECTION_COUNTS, BET_TYPES, resolveAllowedBetTypes } from '@/entities/bet';
+import type { BetType, PurchaseType } from '@/entities/bet';
+import {
+  BET_TYPES,
+  BET_TYPE_SELECTION_COUNTS,
+  PURCHASE_TYPE_ORDER,
+  SUPPORT_PURCHASE,
+  isPurchaseTypeAllowed,
+  resolveAllowedPurchaseTypes,
+  toBetTypes,
+} from '@/entities/bet';
 import { normalizeSelections } from '@/entities/bet/lib/payout';
 import { db } from '@/shared/db';
 import {
@@ -16,18 +24,11 @@ import {
   wallets,
 } from '@/shared/db/schema';
 import { notifyError } from '@/shared/lib/notify';
-import { ActionError, ADMIN_ERRORS, requireUser, runAction } from '@/shared/utils/admin';
+import { ADMIN_ERRORS, ActionError, requireUser, runAction } from '@/shared/utils/admin';
 import { firstRow } from '@/shared/utils/first-row';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { calculateOdds, getProvisionalOddsCached } from './logic/odds';
-import {
-  isPurchaseTypeAllowed,
-  PURCHASE_TYPE_ORDER,
-  type PurchaseType,
-  SUPPORT_PURCHASE,
-  toBetTypes,
-} from './model/purchase-types';
 
 const BATCH_SIZE = 100;
 // 18頭フルゲートの三連単全点 18×17×16 に相当する理論最大。
@@ -119,7 +120,7 @@ async function placeBetsInner(args: PlaceBetsArgs): Promise<{ isDuplicate: boole
   const [event, entries, wallet, raceTypeRows, eventTypeRows] = await Promise.all([
     db.query.events.findFirst({
       where: eq(events.id, race.eventId),
-      columns: { id: true, status: true },
+      columns: { id: true, status: true, supportBetEnabled: true },
     }),
     db.query.raceEntries.findMany({
       where: eq(raceEntries.raceId, raceId),
@@ -144,11 +145,11 @@ async function placeBetsInner(args: PlaceBetsArgs): Promise<{ isDuplicate: boole
   }
 
   // 購入可能種別の制限。レース設定 → イベント設定の順に解決し、null は制限なし
-  const allowedBetTypes = resolveAllowedBetTypes(
-    raceTypeRows.map((r) => r.betType),
-    eventTypeRows.map((r) => r.betType)
+  const allowedPurchaseTypes = resolveAllowedPurchaseTypes(
+    { betTypes: raceTypeRows.map((r) => r.betType), supportBetEnabled: race.supportBetEnabled },
+    { betTypes: eventTypeRows.map((r) => r.betType), supportBetEnabled: event.supportBetEnabled }
   );
-  if (!isPurchaseTypeAllowed(betType, allowedBetTypes)) {
+  if (!isPurchaseTypeAllowed(betType, allowedPurchaseTypes)) {
     throw new ActionError(ADMIN_ERRORS.BET_TYPE_NOT_ALLOWED);
   }
 

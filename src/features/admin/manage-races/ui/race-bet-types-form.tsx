@@ -1,7 +1,8 @@
 'use client';
 
-import type { BetType } from '@/entities/bet';
-import { BET_TYPE_LABELS, BET_TYPE_ORDER } from '@/entities/bet';
+import type { BetType, PurchaseType } from '@/entities/bet';
+import { BET_TYPE_ORDER, PURCHASE_TYPE_LABELS } from '@/entities/bet';
+import { BetTypeCheckboxes } from '@/features/admin/shared/ui/bet-type-checkboxes';
 import { toast } from '@/shared/lib/toast';
 import { Button, Card, Checkbox, SectionTitle } from '@/shared/ui';
 import { Ticket } from 'lucide-react';
@@ -12,13 +13,20 @@ interface RaceBetTypesFormProps {
   raceId: string;
   // このレース自身の設定。null はイベント設定に従う状態
   initialTypes: BetType[] | null;
+  initialSupportBetEnabled: boolean;
   // 参考表示用のイベント側デフォルト。null は制限なし
-  eventDefaultTypes: BetType[] | null;
+  eventDefaultTypes: PurchaseType[] | null;
 }
 
-export function RaceBetTypesForm({ raceId, initialTypes, eventDefaultTypes }: RaceBetTypesFormProps) {
+export function RaceBetTypesForm({
+  raceId,
+  initialTypes,
+  initialSupportBetEnabled,
+  eventDefaultTypes,
+}: RaceBetTypesFormProps) {
   const [isCustom, setIsCustom] = useState(initialTypes !== null);
   const [selected, setSelected] = useState<Set<BetType>>(new Set(initialTypes ?? BET_TYPE_ORDER));
+  const [supportBetEnabled, setSupportBetEnabled] = useState(initialSupportBetEnabled);
   const [isPending, startTransition] = useTransition();
 
   const toggleType = (type: BetType) => {
@@ -41,7 +49,7 @@ export function RaceBetTypesForm({ raceId, initialTypes, eventDefaultTypes }: Ra
     }
     startTransition(async () => {
       try {
-        await updateRaceAllowedBetTypes(raceId, types);
+        await updateRaceAllowedBetTypes(raceId, types, supportBetEnabled);
         toast.success('購入可能な馬券種別を更新しました');
       } catch (error) {
         console.error(error);
@@ -51,7 +59,7 @@ export function RaceBetTypesForm({ raceId, initialTypes, eventDefaultTypes }: Ra
   };
 
   const eventDefaultLabel = eventDefaultTypes
-    ? eventDefaultTypes.map((t) => BET_TYPE_LABELS[t]).join('・')
+    ? eventDefaultTypes.map((t) => PURCHASE_TYPE_LABELS[t]).join('・')
     : '制限なし';
 
   return (
@@ -67,17 +75,13 @@ export function RaceBetTypesForm({ raceId, initialTypes, eventDefaultTypes }: Ra
         </label>
 
         {isCustom ? (
-          <div className="grid grid-cols-2 gap-2">
-            {BET_TYPE_ORDER.map((type) => (
-              <label
-                key={type}
-                className="rounded-control text-text-main flex items-center gap-2 border border-gray-200 bg-white px-3 py-2 text-sm"
-              >
-                <Checkbox checked={selected.has(type)} onCheckedChange={() => toggleType(type)} disabled={isPending} />
-                {BET_TYPE_LABELS[type]}
-              </label>
-            ))}
-          </div>
+          <BetTypeCheckboxes
+            selected={selected}
+            onToggle={toggleType}
+            supportBetEnabled={supportBetEnabled}
+            onSupportBetEnabledChange={setSupportBetEnabled}
+            disabled={isPending}
+          />
         ) : (
           <p className="text-text-sub text-sm">
             イベントの設定に従います。現在のイベント設定: <span className="font-semibold">{eventDefaultLabel}</span>

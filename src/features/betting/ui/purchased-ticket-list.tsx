@@ -1,10 +1,10 @@
 'use client';
 
-import type { BetType } from '@/entities/bet';
+import type { BetType, PurchaseType } from '@/entities/bet';
+import { PURCHASE_TYPE_LABELS } from '@/entities/bet';
 import type { CompressedRow } from '@/features/betting/lib/compress-selections';
 import { compressBetSelections } from '@/features/betting/lib/compress-selections';
 import { listProvisionalPayouts, selectionKey } from '@/features/betting/lib/provisional-payouts';
-import { PURCHASE_TYPE_LABELS, type PurchaseType } from '@/features/betting/model/purchase-types';
 import { Badge, EmptyState } from '@/shared/ui';
 import { getBracketColor } from '@/shared/utils/bracket';
 import { cn } from '@/shared/utils/cn';

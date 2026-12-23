@@ -1,7 +1,7 @@
 'use client';
 
-import type { BetType } from '@/entities/bet';
-import { BET_TYPE_LABELS, BET_TYPES, getValidBetCombinations } from '@/entities/bet';
+import type { PurchaseType } from '@/entities/bet';
+import { BET_TYPES, BET_TYPE_LABELS, getValidBetCombinations, toBetTypes } from '@/entities/bet';
 import { useRaceOdds as useRaceOddsData } from '@/features/betting';
 import { placeBets } from '@/features/betting/actions';
 import { useBetSelections } from '@/features/betting/hooks/use-bet-selections';
@@ -9,7 +9,6 @@ import { usePurchaseRequestId } from '@/features/betting/hooks/use-purchase-requ
 import { formatRemainingTime, useRaceTimer } from '@/features/betting/hooks/use-race-timer';
 import type { getRaceOdds } from '@/features/betting/logic/odds';
 import { getBetTypeColumnLabels } from '@/features/betting/model/bet-types';
-import { type PurchaseType, toBetTypes } from '@/features/betting/model/purchase-types';
 import { BetHelpDialog } from '@/features/betting/ui/bet-help-dialog';
 import { BetSummaryFooter } from '@/features/betting/ui/bet-summary-footer';
 import { BetTypeSelector } from '@/features/betting/ui/bet-type-selector';
@@ -373,7 +372,7 @@ interface BetTableProps {
   fixedOddsMode?: boolean;
   guaranteedOdds?: Record<string, number> | null;
   // null は全種別購入可
-  allowedBetTypes: BetType[] | null;
+  allowedPurchaseTypes: PurchaseType[] | null;
 }
 
 export function BetTable({
@@ -386,7 +385,7 @@ export function BetTable({
   initialOdds,
   fixedOddsMode = false,
   guaranteedOdds,
-  allowedBetTypes,
+  allowedPurchaseTypes,
 }: BetTableProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -426,7 +425,7 @@ export function BetTable({
     handleBetTypeChange,
     handleCheckboxChange,
     resetSelections,
-  } = useBetSelections({ entries, allowedBetTypes });
+  } = useBetSelections({ entries, allowedPurchaseTypes });
 
   const columnLabels = getBetTypeColumnLabels(betType);
 
@@ -534,7 +533,11 @@ export function BetTable({
       <OddsPendingAlert fixedOddsMode={fixedOddsMode} odds={odds} />
       <div className="space-y-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <BetTypeSelector betType={betType} onBetTypeChange={handleBetTypeChange} allowedBetTypes={allowedBetTypes} />
+          <BetTypeSelector
+            betType={betType}
+            onBetTypeChange={handleBetTypeChange}
+            allowedPurchaseTypes={allowedPurchaseTypes}
+          />
           <div className="flex shrink-0 items-center justify-end gap-2">
             <BetHelpDialog purchaseType={betType} />
             {!fixedOddsMode && <GuaranteedOddsDialog guaranteedOdds={guaranteedOdds} />}

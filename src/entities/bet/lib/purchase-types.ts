@@ -1,10 +1,9 @@
-import type { BetType } from '@/entities/bet';
-import { BET_TYPE_DESCRIPTIONS, BET_TYPE_LABELS, BET_TYPES } from '@/entities/bet';
+import { BET_TYPE_DESCRIPTIONS, BET_TYPE_LABELS, BET_TYPES, type BetType } from '../constants';
 
 /**
  * 応援馬券。同じ馬の単勝と複勝を、同じ金額でまとめて買う買い方。
- * 券種ではないので BET_TYPES には入れない。記録・オッズ・払戻・購入制限はどれも単勝と複勝として扱い、
- * 利用者が選ぶときと、購入した馬券を見るときだけ 1 つの種類として見せる。
+ * 券種ではないので BET_TYPES には入れない。記録・オッズ・払戻はどれも単勝と複勝として扱い、
+ * 利用者が選ぶとき、購入した馬券を見るとき、管理者が販売の可否を決めるときだけ 1 つの種類として見せる。
  */
 export const SUPPORT_PURCHASE = 'support';
 
@@ -39,10 +38,15 @@ export function toBetTypes(purchaseType: PurchaseType): [BetType, ...BetType[]] 
   return purchaseType === SUPPORT_PURCHASE ? [BET_TYPES.WIN, BET_TYPES.PLACE] : [purchaseType];
 }
 
-/**
- * 購入制限のもとで、その種類を買えるかどうか。allowedBetTypes の null は制限なし。
- * 応援は単勝と複勝の両方が許可されているときだけ買える。
- */
-export function isPurchaseTypeAllowed(purchaseType: PurchaseType, allowedBetTypes: BetType[] | null): boolean {
-  return allowedBetTypes === null || toBetTypes(purchaseType).every((type) => allowedBetTypes.includes(type));
+/** 応援を販売できる状態かどうか。単勝と複勝の両方を売っているときだけ成り立つ。 */
+export function canSellSupport(betTypes: ReadonlySet<BetType>): boolean {
+  return toBetTypes(SUPPORT_PURCHASE).every((type) => betTypes.has(type));
+}
+
+/** 購入制限のもとで、その種類を買えるかどうか。allowedPurchaseTypes の null は制限なし。 */
+export function isPurchaseTypeAllowed(
+  purchaseType: PurchaseType,
+  allowedPurchaseTypes: PurchaseType[] | null
+): boolean {
+  return allowedPurchaseTypes === null || allowedPurchaseTypes.includes(purchaseType);
 }

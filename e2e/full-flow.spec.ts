@@ -95,14 +95,23 @@ test('2 人のゲスト登録から払戻確定までの一本道', async ({ bro
     .filter({ has: adminPage.getByRole('checkbox', { name: 'このレースで個別に指定する' }) })
     .last();
 
-  await test.step('管理者がレースの購入可能種別を3連単以外へ制限する', async () => {
+  await test.step('管理者がレースの購入可能種別を3連単と応援以外へ制限する', async () => {
     await adminPage.goto(`/admin/races/${fx.raceId}`);
     await adminPage.getByRole('checkbox', { name: 'このレースで個別に指定する' }).check();
     await adminPage.getByRole('checkbox', { name: '3連単', exact: true }).uncheck();
+    // 応援は単勝と複勝の両方を売るときだけ切り替えられる
+    const supportCheckbox = adminPage.getByRole('checkbox', { name: '応援', exact: true });
+    await adminPage.getByRole('checkbox', { name: '単勝', exact: true }).uncheck();
+    await expect(supportCheckbox).toBeDisabled();
+    await expect(supportCheckbox).not.toBeChecked();
+    await adminPage.getByRole('checkbox', { name: '単勝', exact: true }).check();
+    await expect(supportCheckbox).toBeChecked();
+    await supportCheckbox.uncheck();
     await saveAndExpectToast(adminPage, '保存する', '購入可能な馬券種別を更新しました', betTypesCard);
 
     await userPage.goto(`/races/${fx.raceId}`);
     await expect(userPage.getByRole('button', { name: '3連単', exact: true })).toBeDisabled();
+    await expect(userPage.getByRole('button', { name: '応援', exact: true })).toBeDisabled();
     await expect(userPage.getByRole('button', { name: '単勝', exact: true })).toBeEnabled();
   });
 
@@ -112,6 +121,7 @@ test('2 人のゲスト登録から払戻確定までの一本道', async ({ bro
 
     await userPage.goto(`/races/${fx.raceId}`);
     await expect(userPage.getByRole('button', { name: '3連単', exact: true })).toBeEnabled();
+    await expect(userPage.getByRole('button', { name: '応援', exact: true })).toBeEnabled();
   });
 
   await test.step('融資は発生条件を満たすまで表示されない', async () => {
