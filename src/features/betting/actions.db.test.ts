@@ -117,6 +117,43 @@ describe('placeBets の DB 整合', () => {
     expect(10000 + ledgerTotal).toBe(wallet?.balance);
   });
 
+  it('応援を買うと単勝と複勝が同じ番号で結ばれ、取引と残高が両方の合計と整合する', async () => {
+    const result = await placeBets({
+      raceId,
+      walletId,
+      betType: 'support',
+      combinations: [[1], [3]],
+      amountPerBet: 200,
+    });
+    expect(result.success).toBe(true);
+
+    const { wallet, groupRows, betRows, txRows } = await readWalletState();
+    expect(wallet?.balance).toBe(10000 - 800);
+    expect(groupRows).toHaveLength(2);
+    expect(new Set(groupRows.map((group) => group.type))).toEqual(new Set(['win', 'place']));
+    expect(groupRows.every((group) => group.totalAmount === 400)).toBe(true);
+    expect(groupRows[0]?.supportId).not.toBeNull();
+    expect(groupRows[1]?.supportId).toBe(groupRows[0]?.supportId);
+
+    expect(betRows).toHaveLength(4);
+    for (const group of groupRows) {
+      const groupBets = betRows.filter((bet) => bet.betGroupId === group.id);
+      expect(groupBets.every((bet) => bet.details.type === group.type && bet.amount === 200)).toBe(true);
+      expect(groupBets.flatMap((bet) => bet.details.selections).sort((a, b) => a - b)).toEqual([1, 3]);
+    }
+    expect(txRows.reduce((sum, tx) => sum + tx.amount, 0)).toBe(-800);
+  });
+
+  it('応援の合計に残高が足りなければ、単勝ぶんを賄えても何も買われない', async () => {
+    await setBalance(100);
+    const result = await placeBets({ raceId, walletId, betType: 'support', combinations: [[1]], amountPerBet: 100 });
+    expect(result).toEqual({ success: false, error: ADMIN_ERRORS.INSUFFICIENT_BALANCE });
+
+    const { wallet, groupRows, betRows, txRows } = await readWalletState();
+    expect(wallet?.balance).toBe(100);
+    expect([groupRows, betRows, txRows]).toEqual([[], [], []]);
+  });
+
   it('残高ちょうどの購入は成功し、残高は 0 になる', async () => {
     await setBalance(300);
     const result = await placeBets({

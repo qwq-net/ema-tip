@@ -35,6 +35,8 @@ export const betGroups = pgTable(
       .references(() => wallets.id, { onDelete: 'cascade' }),
     type: betTypeEnum('type').notNull(),
     totalAmount: bigint('total_amount', { mode: 'number' }).notNull(),
+    // 応援馬券として同時に買った単勝と複勝の 2 行を結ぶ番号。2 行に同じ値が入り、ほかの買い方では null
+    supportId: uuid('support_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

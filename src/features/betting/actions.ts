@@ -1,7 +1,7 @@
 'use server';
 
 import type { BetType } from '@/entities/bet';
-import { BET_TYPE_ORDER, BET_TYPE_SELECTION_COUNTS, BET_TYPES, resolveAllowedBetTypes } from '@/entities/bet';
+import { BET_TYPE_SELECTION_COUNTS, BET_TYPES, resolveAllowedBetTypes } from '@/entities/bet';
 import { normalizeSelections } from '@/entities/bet/lib/payout';
 import { db } from '@/shared/db';
 import {
@@ -21,6 +21,13 @@ import { firstRow } from '@/shared/utils/first-row';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { calculateOdds, getProvisionalOddsCached } from './logic/odds';
+import {
+  isPurchaseTypeAllowed,
+  PURCHASE_TYPE_ORDER,
+  type PurchaseType,
+  SUPPORT_PURCHASE,
+  toBetTypes,
+} from './model/purchase-types';
 
 const BATCH_SIZE = 100;
 // 18頭フルゲートの三連単全点 18×17×16 に相当する理論最大。
@@ -30,7 +37,8 @@ const MAX_COMBINATIONS = 4896;
 interface PlaceBetsArgs {
   raceId: string;
   walletId: string;
-  betType: BetType;
+  /** 応援を渡すと、同じ組み合わせの単勝と複勝を amountPerBet ずつ買う。 */
+  betType: PurchaseType;
   combinations: number[][];
   amountPerBet: number;
 }
@@ -41,7 +49,7 @@ interface PlaceBetsArgs {
 const placeBetsArgsSchema = z.object({
   raceId: z.uuid(),
   walletId: z.uuid(),
-  betType: z.enum(BET_TYPE_ORDER),
+  betType: z.enum(PURCHASE_TYPE_ORDER),
   combinations: z.array(z.array(z.number())),
   amountPerBet: z.number(),
 });
@@ -74,7 +82,8 @@ async function placeBetsInner(args: PlaceBetsArgs) {
     throw new ActionError(`購入点数は${MAX_COMBINATIONS.toLocaleString('ja-JP')}点以内にしてください`);
   }
 
-  const totalAmount = amountPerBet * combinations.length;
+  const recordedBetTypes = toBetTypes(betType);
+  const totalAmount = amountPerBet * combinations.length * recordedBetTypes.length;
 
   const race = await db.query.raceInstances.findFirst({
     where: eq(raceInstances.id, raceId),
@@ -125,11 +134,13 @@ async function placeBetsInner(args: PlaceBetsArgs) {
     raceTypeRows.map((r) => r.betType),
     eventTypeRows.map((r) => r.betType)
   );
-  if (allowedBetTypes && !allowedBetTypes.includes(betType)) {
+  if (!isPurchaseTypeAllowed(betType, allowedBetTypes)) {
     throw new ActionError(ADMIN_ERRORS.BET_TYPE_NOT_ALLOWED);
   }
 
-  validateCombinations(combinations, betType, entries);
+  for (const type of recordedBetTypes) {
+    validateCombinations(combinations, type, entries);
+  }
   validateWallet(wallet, session.user.id, race.eventId, totalAmount);
 
   await db.transaction(async (tx) => {
@@ -160,44 +171,18 @@ async function placeBetsInner(args: PlaceBetsArgs) {
       throw new ActionError(ADMIN_ERRORS.INSUFFICIENT_BALANCE);
     }
 
-    const insertedGroups = await tx
-      .insert(betGroups)
-      .values({
+    // 応援の単勝と複勝は同じトランザクションで記録し、片方だけが買われた状態を作らない
+    const supportId = betType === SUPPORT_PURCHASE ? crypto.randomUUID() : null;
+    for (const type of recordedBetTypes) {
+      await insertBetGroup(tx, {
         userId: session.user.id,
         raceId,
         walletId,
-        type: betType,
-        totalAmount,
-      })
-      .returning();
-    const betGroup = firstRow(insertedGroups, '購入グループ');
-
-    for (let i = 0; i < combinations.length; i += BATCH_SIZE) {
-      const batch = combinations.slice(i, i + BATCH_SIZE);
-
-      const insertedBets = await tx
-        .insert(bets)
-        .values(
-          batch.map((combo) => ({
-            userId: session.user.id,
-            raceId,
-            walletId,
-            betGroupId: betGroup.id,
-            details: { type: betType, selections: combo },
-            amount: amountPerBet,
-            status: 'PENDING' as const,
-          }))
-        )
-        .returning({ id: bets.id });
-
-      await tx.insert(transactions).values(
-        insertedBets.map((bet) => ({
-          walletId,
-          type: 'BET' as const,
-          amount: -amountPerBet,
-          referenceId: bet.id,
-        }))
-      );
+        type,
+        supportId,
+        combinations,
+        amountPerBet,
+      });
     }
 
     await tx
@@ -225,6 +210,59 @@ async function placeBetsInner(args: PlaceBetsArgs) {
       cause,
     });
   });
+}
+
+type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * 1 つの券種の購入を、購入グループ・馬券・取引台帳へ書き込む。
+ * 残高の減算と購入可否の検証は呼び手が同じトランザクションの中で行う前提。
+ */
+async function insertBetGroup(
+  tx: Transaction,
+  {
+    combinations,
+    amountPerBet,
+    ...group
+  }: Pick<typeof betGroups.$inferInsert, 'userId' | 'raceId' | 'walletId' | 'type' | 'supportId'> & {
+    combinations: number[][];
+    amountPerBet: number;
+  }
+): Promise<void> {
+  const { userId, raceId, walletId, type } = group;
+  const insertedGroups = await tx
+    .insert(betGroups)
+    .values({ ...group, totalAmount: amountPerBet * combinations.length })
+    .returning();
+  const betGroup = firstRow(insertedGroups, '購入グループ');
+
+  for (let i = 0; i < combinations.length; i += BATCH_SIZE) {
+    const batch = combinations.slice(i, i + BATCH_SIZE);
+
+    const insertedBets = await tx
+      .insert(bets)
+      .values(
+        batch.map((combo) => ({
+          userId,
+          raceId,
+          walletId,
+          betGroupId: betGroup.id,
+          details: { type, selections: combo },
+          amount: amountPerBet,
+          status: 'PENDING' as const,
+        }))
+      )
+      .returning({ id: bets.id });
+
+    await tx.insert(transactions).values(
+      insertedBets.map((bet) => ({
+        walletId,
+        type: 'BET' as const,
+        amount: -amountPerBet,
+        referenceId: bet.id,
+      }))
+    );
+  }
 }
 
 /** 組合せ検証で参照する出走馬の最小情報 */

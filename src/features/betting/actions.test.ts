@@ -600,6 +600,45 @@ describe('placeBets', () => {
     expect(query.sql).toMatch(/"balance" - \$1$/);
     expect(query.params).toEqual([900]);
   });
+
+  it('応援は同じ番号で結ばれた単勝と複勝を記録し、両方の合計を残高から引く', async () => {
+    const { requireUser } = await import('@/shared/utils/admin');
+    (requireUser as unknown as Mock).mockResolvedValue({ user: { id: userId } });
+
+    const result = await placeBets({ ...defaultArgs, betType: 'support', combinations: [[1], [3]], amountPerBet: 200 });
+    expect(result.success).toBe(true);
+
+    // 1 券種につき、購入グループ・馬券・取引の順に書き込む
+    const valuesCalls = mockTx._insertChain.values.mock.calls.map((call) => call[0]);
+    expect(valuesCalls).toHaveLength(6);
+    expect(valuesCalls[0]).toMatchObject({ type: 'win', totalAmount: 400, supportId: expect.any(String) });
+    expect(valuesCalls[3]).toMatchObject({ type: 'place', totalAmount: 400, supportId: valuesCalls[0].supportId });
+    const setArg = mockTx._updateChain.set.mock.calls[0]?.[0] as { balance: SQL };
+    expect(new PgDialect().sqlToQuery(setArg.balance).params).toEqual([800]);
+  });
+
+  it('応援以外の購入には、応援の番号を付けない', async () => {
+    const { requireUser } = await import('@/shared/utils/admin');
+    (requireUser as unknown as Mock).mockResolvedValue({ user: { id: userId } });
+
+    await placeBets(defaultArgs);
+    expect(mockTx._insertChain.values.mock.calls[0]?.[0]).toMatchObject({ type: 'win', supportId: null });
+  });
+
+  it.each(['win', 'place'])(
+    '%s だけが許可されたレースでは、応援を BET_TYPE_NOT_ALLOWED で拒否する',
+    async (betType) => {
+      const { requireUser } = await import('@/shared/utils/admin');
+      (requireUser as unknown as Mock).mockResolvedValue({ user: { id: userId } });
+      (db.query.raceAllowedBetTypes.findMany as unknown as Mock).mockResolvedValue([{ betType }]);
+
+      await expect(placeBets({ ...defaultArgs, betType: 'support' })).resolves.toEqual({
+        success: false,
+        error: ADMIN_ERRORS.BET_TYPE_NOT_ALLOWED,
+      });
+      expect(db.transaction).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('getUserBetGroupsForRace', () => {
