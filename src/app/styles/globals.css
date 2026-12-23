@@ -227,6 +227,16 @@ select {
   font-feature-settings: 'palt' 0;
 }
 
+/* iPhone の Safari は 16px 未満の入力欄に触れると画面を拡大し、そのまま戻さない。
+   横向きでは sm 以上の幅になって text-sm が当たるため、指で操作する端末では幅によらず 16px にする */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 1rem;
+  }
+}
+
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {
   -webkit-appearance: none;
