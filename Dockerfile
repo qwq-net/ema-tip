@@ -1,6 +1,6 @@
 # pnpm のバージョンは package.json の packageManager と一致させる。
 # corepack は Node 25 以降同梱されないため npm で導入する
-ARG PNPM_VERSION=11.28.12
+ARG PNPM_VERSION=11.29.1
 
 FROM node:26.15.1-alpine AS deps
 ARG PNPM_VERSION
