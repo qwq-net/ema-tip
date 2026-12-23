@@ -6,7 +6,7 @@ import { toast } from '@/shared/lib/toast';
 import { Checkbox, ConfirmDialog, SectionTitle, TableShell } from '@/shared/ui';
 import { getBracketColor } from '@/shared/utils/bracket';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useState, useTransition } from 'react';
 
 interface RaceWithEntries {
   id: string;
@@ -41,27 +41,6 @@ export function Bet5VotingForm({ eventId, bet5EventId, races, balance }: Bet5Vot
   const [amount, setAmount] = useState(100);
   const [activeTab, setActiveTab] = useState(0);
   const [showConfirm, setShowConfirm] = useState(false);
-  const footerRef = useRef<HTMLDivElement>(null);
-  const [footerHeight, setFooterHeight] = useState(0);
-
-  // 固定フッターの実高ぶんを本文の下余白にする。固定値では 18 頭立ての下位馬がフッターに隠れて選べない。
-  // md 以上ではフッターが通常配置へ戻るため 0 を返し、余白を足さない
-  useEffect(() => {
-    const footer = footerRef.current;
-    if (!footer) return undefined;
-    const measure = () => {
-      const isFixed = window.getComputedStyle(footer).position === 'fixed';
-      setFooterHeight(isFixed ? footer.getBoundingClientRect().height : 0);
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(footer);
-    window.addEventListener('resize', measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, []);
 
   // 選択後に取消となった馬を選択状態から取り除く。残すと点数に数えられ、外れ確定の買い目に課金される
   let selectionsChanged = false;
@@ -154,7 +133,7 @@ export function Bet5VotingForm({ eventId, bet5EventId, races, balance }: Bet5Vot
 
   return (
     <>
-      <div className="space-y-6" style={{ paddingBottom: footerHeight + 24 }}>
+      <div className="space-y-6 sm:pb-6">
         <Bet5RaceList
           races={races}
           activeIndex={activeTab}
@@ -227,39 +206,35 @@ export function Bet5VotingForm({ eventId, bet5EventId, races, balance }: Bet5Vot
           </TableShell>
         </div>
 
-        <div
-          ref={footerRef}
-          className="fixed bottom-0 left-0 z-50 w-full border-t border-gray-200 bg-white p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-lg md:relative md:border-none md:bg-transparent md:p-0 md:pb-0 md:shadow-none"
-        >
-          <div className="container mx-auto max-w-4xl space-y-2 md:px-0">
-            <div className="rounded-control flex items-center justify-between bg-gray-50 px-3 py-2 text-sm">
-              <span className="text-gray-600">{activeRace.raceNumber}R 選択馬:</span>
-              {activeRaceSelections.length > 0 ? (
-                <span className="text-turf-700 font-semibold">
-                  {activeRace.entries
-                    .filter((e) => activeRaceSelections.includes(e.horse.id))
-                    .map((e) => e.horseNumber)
-                    .sort((a, b) => (a ?? 0) - (b ?? 0))
-                    .join(', ')}
-                  番
-                </span>
-              ) : (
-                <span className="text-text-sub">なし</span>
-              )}
-            </div>
-            <BetSummaryFooter
-              betCount={points}
-              totalAmount={totalCost}
-              amount={amount}
-              balance={balance}
-              isClosed={false}
-              isPending={isPending}
-              onAmountChange={setAmount}
-              onSubmit={handleCheck}
-              submitLabel="投票する"
-              balanceLabel="投票可能残高"
-            />
+        {/* 狭い画面では contents で外枠を消し、下部の帯をこのフォーム全体の範囲で画面下端に留める */}
+        <div className="contents sm:container sm:mx-auto sm:block sm:max-w-4xl sm:space-y-2">
+          <div className="rounded-control hidden items-center justify-between bg-gray-50 px-3 py-2 text-sm sm:flex">
+            <span className="text-gray-600">{activeRace.raceNumber}R 選択馬:</span>
+            {activeRaceSelections.length > 0 ? (
+              <span className="text-turf-700 font-semibold">
+                {activeRace.entries
+                  .filter((e) => activeRaceSelections.includes(e.horse.id))
+                  .map((e) => e.horseNumber)
+                  .sort((a, b) => (a ?? 0) - (b ?? 0))
+                  .join(', ')}
+                番
+              </span>
+            ) : (
+              <span className="text-text-sub">なし</span>
+            )}
           </div>
+          <BetSummaryFooter
+            betCount={points}
+            totalAmount={totalCost}
+            amount={amount}
+            balance={balance}
+            isClosed={false}
+            isPending={isPending}
+            onAmountChange={setAmount}
+            onSubmit={handleCheck}
+            submitLabel="投票する"
+            balanceLabel="投票可能残高"
+          />
         </div>
       </div>
 
