@@ -9,10 +9,22 @@ export function Table({ className, ...props }: ComponentProps<'table'>) {
 /**
  * 一覧テーブルの標準スタイル一式。TableShell > TableHead / TableBody > TableRow > Th / Td で組む。
  * TableShell は横スクロール可能な枠付きカードとして描画するため、親側での枠・overflow 指定は不要。
+ * fitsNarrowScreen は、狭い画面で横幅に収まるように列を畳んだ表に渡す。
+ * 狭い画面ではスクロール領域を作らなくなり、thead を画面の上端へ留められる。
  */
-export function TableShell({ className, children, ...props }: ComponentProps<'table'>) {
+export function TableShell({
+  className,
+  children,
+  fitsNarrowScreen = false,
+  ...props
+}: ComponentProps<'table'> & { fitsNarrowScreen?: boolean }) {
   return (
-    <div className="rounded-surface overflow-x-auto border border-gray-200 bg-white">
+    <div
+      className={cn(
+        'rounded-surface overflow-x-auto border border-gray-200 bg-white',
+        fitsNarrowScreen && 'max-sm:overflow-x-clip'
+      )}
+    >
       <Table className={className} {...props}>
         {children}
       </Table>

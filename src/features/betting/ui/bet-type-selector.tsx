@@ -17,7 +17,7 @@ function betTypeButtonClass(isSelected: boolean, isAllowed: boolean): string {
 
 export function BetTypeSelector({ betType, onBetTypeChange, allowedBetTypes }: BetTypeSelectorProps) {
   return (
-    <div className="rounded-surface flex flex-wrap gap-2 bg-gray-100 p-2">
+    <div className="rounded-surface grid grid-cols-4 gap-2 bg-gray-100 p-2 sm:flex sm:flex-wrap">
       {BET_TYPE_ORDER.map((type) => {
         const isAllowed = !allowedBetTypes || allowedBetTypes.includes(type);
         return (
@@ -28,7 +28,7 @@ export function BetTypeSelector({ betType, onBetTypeChange, allowedBetTypes }: B
             aria-pressed={betType === type}
             disabled={!isAllowed}
             variant={betType === type ? 'primary' : 'ghost'}
-            className={`rounded-control px-4 py-2 text-sm font-semibold transition ${betTypeButtonClass(betType === type, isAllowed)}`}
+            className={`rounded-control px-0 py-2 text-sm font-semibold transition sm:px-4 ${betTypeButtonClass(betType === type, isAllowed)}`}
           >
             {BET_TYPE_LABELS[type]}
           </Button>

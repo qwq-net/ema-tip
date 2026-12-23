@@ -47,79 +47,159 @@ function OddsValue({ value, delta, version }: { value: string; delta?: 'up' | 'd
   );
 }
 
-// 人気順の1セル。賭け金額由来の順位で、未購入の馬と取消馬は「-」を表示する。
-// 1〜3人気はランキングと共通の金銀銅チップで強調し、4人気以下は素のテキストで出す。
-// オッズ列と人気列の両ブランチで同一実装を共有し、渡し漏れの分岐差を作らない
-function PopularityCell({ rank, isScratched }: { rank?: number | undefined; isScratched: boolean }) {
-  return (
-    <td className="px-2 py-2 text-center text-sm font-semibold whitespace-nowrap tabular-nums">
-      {(isScratched || rank === undefined) && '-'}
-      {!isScratched &&
-        rank !== undefined &&
-        (medalRankClass(rank) ? (
-          <span className={cn('rounded-chip px-1.5 py-0.5 text-xs font-semibold', medalRankClass(rank))}>
-            {rank}人気
-          </span>
-        ) : (
-          `${rank}人気`
-        ))}
-    </td>
-  );
+// 人気順の表示。賭け金額由来の順位で、未購入の馬と取消馬は「-」を表示する。
+// 1〜3人気はランキングと共通の金銀銅チップで強調し、4人気以下は素のテキストで出す
+function Popularity({ rank, isScratched }: { rank?: number | undefined; isScratched: boolean }) {
+  if (isScratched || rank === undefined) return <span>-</span>;
+  const medalClass = medalRankClass(rank);
+  if (!medalClass) return <span>{rank}人気</span>;
+  return <span className={cn('rounded-chip px-1.5 py-0.5 text-xs font-semibold', medalClass)}>{rank}人気</span>;
 }
 
-// 複勝オッズの1セル。値は「最小-最大」の幅表示で、幅がなければ単一値を出す。
-// 未購入の馬と取消馬は単勝オッズ列と同じ「-.-」「-」の表記に合わせる
-function PlaceOddsCell({
-  range,
-  isScratched,
-}: {
-  range?: { min: number; max: number } | undefined;
-  isScratched: boolean;
-}) {
-  const format = () => {
-    if (!range) return '-.-';
-    return range.min === range.max ? range.min.toFixed(1) : `${range.min.toFixed(1)}-${range.max.toFixed(1)}`;
-  };
-  return (
-    <td className="px-2 py-2 text-center text-sm font-semibold whitespace-nowrap tabular-nums">
-      {isScratched ? '-' : format()}
-    </td>
+// 複勝オッズの表示文字列。値は「最小-最大」の幅表示で、幅がなければ単一値を出す。
+// 未購入の馬と取消馬は単勝オッズと同じ「-.-」「-」の表記に合わせる
+function formatPlaceOdds(range: { min: number; max: number } | undefined, isScratched: boolean): string {
+  if (isScratched) return '-';
+  if (!range) return '-.-';
+  return range.min === range.max ? range.min.toFixed(1) : `${range.min.toFixed(1)}-${range.max.toFixed(1)}`;
+}
+
+function isScratchedEntry(entry: Entry): boolean {
+  return entry.status === 'SCRATCHED' || entry.status === 'EXCLUDED';
+}
+
+/**
+ * 出馬表の行の見た目。取消と除外の馬は打ち消し線と赤い地で沈める。
+ * 狭い画面では見出しを画面上端へ留めるため、枠線を共有する表だと Safari で行の線が描かれない。
+ * 表の側で枠線の共有をやめ、線はセルごとに引く。
+ */
+function entryRowClass(entry: Entry): string {
+  return cn(
+    'border-b border-gray-300 last:border-0 max-sm:*:border-b max-sm:*:border-gray-300 max-sm:last:*:border-0',
+    isScratchedEntry(entry) ? 'text-text-sub bg-red-50/50 line-through' : 'transition-colors hover:bg-gray-50'
   );
 }
 
 /**
- * 枠連系の出馬表で、選択列のチェックボックスを列数ぶん並べる。
- * 枠のセルは同じ枠の行をまとめた 1 セルなので rowSpan を受け取る。
+ * 馬番・馬名・性齢・オッズ・人気のセル。枠連とそれ以外の出馬表で共有する。
+ * 狭い画面では性齢から人気までの列を畳み、馬名の下の 2 段目へ並べる。横スクロールなしで選択列まで見せるため。
+ * 2 段目の並びは HorseSubHeading と揃える。showPlaceOdds は 2 段目に複勝オッズも出すかどうかで、列の側には影響しない。
+ */
+function HorseCells({
+  entry,
+  odds,
+  delta,
+  version,
+  showPlaceOdds,
+}: {
+  entry: NumberedEntry;
+  odds: ReturnType<typeof useRaceOddsData>['odds'];
+  delta: 'up' | 'down' | undefined;
+  version: number;
+  showPlaceOdds: boolean;
+}) {
+  const key = String(entry.horseNumber);
+  const isScratched = isScratchedEntry(entry);
+  const genderAge = getGenderAge(entry.horseGender, entry.horseAge);
+  const winOdds = isScratched ? (
+    '-'
+  ) : (
+    <OddsValue value={odds?.winOdds?.[key]?.toFixed(1) ?? '-.-'} delta={delta} version={version} />
+  );
+  const placeOdds = formatPlaceOdds(odds?.placeOdds?.[key], isScratched);
+  const popularity = <Popularity rank={odds?.winPopularity?.[key]} isScratched={isScratched} />;
+
+  return (
+    <>
+      <td className="px-1 py-2 text-center text-sm font-semibold sm:px-2">{entry.horseNumber}</td>
+      <td className="w-full px-1 py-2 text-sm font-semibold sm:w-auto sm:px-2">
+        {entry.horseName}
+        {isScratched && (
+          <span className="rounded-chip ml-1.5 inline-flex items-center bg-red-100 px-1.5 py-0.5 text-sm font-semibold text-red-600 no-underline">
+            取消
+          </span>
+        )}
+        {!isScratched && (
+          <span className="flex flex-wrap items-center gap-x-1.5 tabular-nums sm:hidden">
+            <span className="text-text-sub w-6 font-normal">{genderAge}</span>
+            <span className="min-w-11 text-right">{winOdds}</span>
+            {showPlaceOdds && <span className="min-w-20 text-right whitespace-nowrap">{placeOdds}</span>}
+            <span className="font-normal whitespace-nowrap">{popularity}</span>
+          </span>
+        )}
+      </td>
+      <td className="hidden px-2 py-2 text-center sm:table-cell">
+        <Badge variant="gender" label={genderAge} />
+      </td>
+      <td className="hidden px-2 py-2 text-center text-sm font-semibold tabular-nums sm:table-cell">{winOdds}</td>
+      <td className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap tabular-nums sm:table-cell">
+        {placeOdds}
+      </td>
+      <td className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap tabular-nums sm:table-cell">
+        {popularity}
+      </td>
+    </>
+  );
+}
+
+/** 狭い画面で馬名の見出しの下に出す、2 段目の項目名。HorseCells の 2 段目と同じ並びにする。 */
+function HorseSubHeading({ showPlaceOdds }: { showPlaceOdds: boolean }) {
+  return (
+    <span className="text-text-sub flex items-center font-normal whitespace-normal sm:hidden">
+      性齢・単勝・{showPlaceOdds && '複勝・'}人気
+      <PopularityHelp />
+    </span>
+  );
+}
+
+/** 選択列の見出し。狭い画面では列幅を抑えるため末尾の「候補」を省く。 */
+function SelectionHeading({ label }: { label: string }) {
+  const shortLabel = label.replace(/候補$/, '');
+  return (
+    <>
+      {shortLabel}
+      {shortLabel !== label && <span className="hidden sm:inline">候補</span>}
+    </>
+  );
+}
+
+/**
+ * 出馬表の 1 行ぶんの選択欄を、見出しの数だけ並べる。
+ * 狭い画面では指で押しやすいように、セル全体を押せる範囲にする。
+ * value は選ぶ番号で、枠連では枠番、それ以外では馬番。枠連では同じ枠の行をまとめた 1 セルになるため rowSpan を渡す。
  * チェックの状態は列ごとの選択集合が持ち、切り替えは onToggle へ委ねる。
  */
-function BracketSelectionCells({
-  bracketNumber,
-  rowSpan,
-  columnCount,
+function SelectionCells({
   columnLabels,
   selections,
+  value,
+  targetLabel,
   disabled,
+  rowSpan,
   onToggle,
 }: {
-  bracketNumber: number;
-  rowSpan: number;
-  columnCount: number;
   columnLabels: string[];
   selections: Set<number>[];
+  value: number;
+  /** 読み上げに使う選択対象の名前。 */
+  targetLabel: string;
   disabled: boolean;
-  onToggle: (columnIndex: number, bracketNumber: number) => void;
+  rowSpan?: number;
+  onToggle: (columnIndex: number, value: number) => void;
 }) {
   return (
     <>
-      {selections.slice(0, columnCount).map((selection, colIdx) => (
-        <td key={colIdx} className="px-2 text-center align-middle" rowSpan={rowSpan}>
-          <Checkbox
-            checked={selection.has(bracketNumber)}
-            onCheckedChange={() => onToggle(colIdx, bracketNumber)}
-            disabled={disabled}
-            aria-label={`${columnLabels[colIdx] ?? ''} に枠${bracketNumber}を選択`}
-            className="data-[state=checked]:border-primary data-[state=checked]:bg-primary h-5 w-5"
-          />
+      {columnLabels.map((label, colIdx) => (
+        <td key={colIdx} className="p-0 text-center align-middle sm:px-2 sm:py-2" rowSpan={rowSpan}>
+          <label className="flex min-h-14 min-w-10 items-center justify-center sm:contents">
+            <Checkbox
+              checked={selections[colIdx]?.has(value) ?? false}
+              onCheckedChange={() => onToggle(colIdx, value)}
+              disabled={disabled}
+              aria-label={`${label} に${targetLabel}を選択`}
+              className="data-[state=checked]:border-primary data-[state=checked]:bg-primary h-6 w-6 sm:h-5 sm:w-5"
+            />
+          </label>
         </td>
       ))}
     </>
@@ -314,7 +394,6 @@ export function BetTable({
   // ボックス中は選択列を1本へ畳む。全列が同期するため複数列を見せる意味がなく、
   // 「着順候補の列に同じチェック」という順不同のボックスとズレた見た目も避ける
   const isBoxView = boxMode && columnCount > 1;
-  const displayColumnCount = isBoxView ? 1 : columnCount;
   const displayColumnLabels = isBoxView ? ['ボックス'] : columnLabels;
 
   // 締切後と送信中は選択列を触れなくする
@@ -356,6 +435,9 @@ export function BetTable({
   };
 
   const isBracketType = betType === BET_TYPES.BRACKET_QUINELLA;
+
+  // 狭い画面の 2 段目に複勝オッズまで並べられるのは、選択列が 1 本の単勝と複勝だけ
+  const showPlaceOdds = columnCount === 1;
 
   // 馬番の無い出走馬は選択も購入もできないため行にしない。
   // 枠連は枠番で選ぶので、useBetSelections 側の選択候補の条件とは一致しない
@@ -437,7 +519,7 @@ export function BetTable({
               disabled={isClosed || isPending || columnCount < 2}
               onClick={() => handleBoxModeChange(value)}
               className={cn(
-                'rounded-full px-3 py-1 text-sm font-semibold transition-colors disabled:opacity-50',
+                'rounded-full px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-50 sm:py-1',
                 isBoxView === value ? 'bg-primary text-white' : 'text-text-sub enabled:hover:text-text-main'
               )}
             >
@@ -447,24 +529,38 @@ export function BetTable({
         </div>
       </div>
       {/* 騎手は意図的に表示しない。ゲーム内の予想への影響が薄く、レース登録の運用負担を増やさないため */}
-      <TableShell className="min-w-max text-left text-sm">
-        <thead className="bg-gray-50">
-          <tr className="border-b border-gray-200">
-            <th className="px-2 py-2 text-center text-sm font-semibold whitespace-nowrap">枠番</th>
-            <th className="px-2 py-2 text-center text-sm font-semibold whitespace-nowrap">馬番</th>
-            <th className="px-2 py-2 text-sm font-semibold whitespace-nowrap">馬名</th>
-            <th className="px-2 py-2 text-center text-sm font-semibold whitespace-nowrap">性齢</th>
-            <th className="px-2 py-2 text-center text-sm font-semibold whitespace-nowrap">単勝オッズ</th>
-            <th className="px-2 py-2 text-center text-sm font-semibold whitespace-nowrap">複勝オッズ</th>
-            <th className="px-2 py-2 text-center text-sm font-semibold whitespace-nowrap">
+      <TableShell
+        className="text-left text-sm max-sm:border-separate max-sm:border-spacing-0 sm:min-w-max"
+        fitsNarrowScreen
+      >
+        <thead className="bg-gray-50 max-sm:sticky max-sm:top-16 max-sm:z-10">
+          <tr className="border-b border-gray-200 max-sm:*:border-b max-sm:*:border-gray-200">
+            <th className="px-1 py-2 text-center text-sm font-semibold whitespace-nowrap sm:px-2">
+              枠<span className="hidden sm:inline">番</span>
+            </th>
+            <th className="px-1 py-2 text-center text-sm font-semibold whitespace-nowrap sm:px-2">
+              <span className="hidden sm:inline">馬</span>番
+            </th>
+            <th className="px-1 py-2 text-sm font-semibold whitespace-nowrap sm:px-2">
+              馬名
+              <HorseSubHeading showPlaceOdds={showPlaceOdds} />
+            </th>
+            <th className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap sm:table-cell">性齢</th>
+            <th className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap sm:table-cell">
+              単勝オッズ
+            </th>
+            <th className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap sm:table-cell">
+              複勝オッズ
+            </th>
+            <th className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap sm:table-cell">
               <span className="inline-flex items-center gap-0.5">
                 人気
                 <PopularityHelp />
               </span>
             </th>
             {displayColumnLabels.map((label, i) => (
-              <th key={i} className="px-2 py-2 text-center text-sm font-semibold whitespace-nowrap">
-                {label}
+              <th key={i} className="px-0.5 py-2 text-center text-sm font-semibold whitespace-nowrap sm:px-2">
+                <SelectionHeading label={label} />
               </th>
             ))}
           </tr>
@@ -472,120 +568,56 @@ export function BetTable({
         <tbody>
           {isBracketType
             ? Object.entries(bracketGroups).map(([bracket, bracketEntries]) =>
-                bracketEntries.map((entry, idx) => {
-                  const isScratched = entry.status === 'SCRATCHED' || entry.status === 'EXCLUDED';
-                  return (
-                    <tr
-                      key={entry.id}
-                      className={
-                        isScratched
-                          ? 'text-text-sub border-b border-gray-300 bg-red-50/50 line-through last:border-0'
-                          : 'border-b border-gray-300 transition-colors last:border-0 hover:bg-gray-50'
-                      }
-                    >
-                      {idx === 0 && (
-                        <td className="px-2 text-center align-middle" rowSpan={bracketEntries.length}>
-                          <BracketBadge bracketNumber={Number(bracket)} />
-                        </td>
-                      )}
-                      <td className="px-2 py-2 text-center text-sm font-semibold">{entry.horseNumber}</td>
-                      <td className="px-2 py-2 text-sm font-semibold">
-                        {entry.horseName}
-                        {isScratched && (
-                          <span className="rounded-chip ml-1.5 inline-flex items-center bg-red-100 px-1.5 py-0.5 text-sm font-semibold text-red-600 no-underline">
-                            取消
-                          </span>
-                        )}
+                bracketEntries.map((entry, idx) => (
+                  <tr key={entry.id} className={entryRowClass(entry)}>
+                    {idx === 0 && (
+                      <td className="px-1 text-center align-middle sm:px-2" rowSpan={bracketEntries.length}>
+                        <BracketBadge bracketNumber={Number(bracket)} />
                       </td>
-                      <td className="px-2 py-2 text-center">
-                        <Badge variant="gender" label={getGenderAge(entry.horseGender, entry.horseAge)} />
-                      </td>
-                      <td className="px-2 py-2 text-center text-sm font-semibold tabular-nums">
-                        {isScratched ? (
-                          '-'
-                        ) : (
-                          <OddsValue
-                            value={odds?.winOdds?.[entry.horseNumber]?.toFixed(1) ?? '-.-'}
-                            delta={oddsDeltas[String(entry.horseNumber)]}
-                            version={oddsVersion}
-                          />
-                        )}
-                      </td>
-                      <PlaceOddsCell range={odds?.placeOdds?.[String(entry.horseNumber)]} isScratched={isScratched} />
-                      <PopularityCell
-                        rank={odds?.winPopularity?.[String(entry.horseNumber)]}
-                        isScratched={isScratched}
+                    )}
+                    <HorseCells
+                      entry={entry}
+                      odds={odds}
+                      delta={oddsDeltas[String(entry.horseNumber)]}
+                      version={oddsVersion}
+                      showPlaceOdds={showPlaceOdds}
+                    />
+                    {idx === 0 && (
+                      <SelectionCells
+                        columnLabels={displayColumnLabels}
+                        selections={selections}
+                        value={Number(bracket)}
+                        targetLabel={`枠${bracket}`}
+                        disabled={isSelectionLocked}
+                        rowSpan={bracketEntries.length}
+                        onToggle={handleCheckboxChange}
                       />
-
-                      {idx === 0 && (
-                        <BracketSelectionCells
-                          bracketNumber={Number(bracket)}
-                          rowSpan={bracketEntries.length}
-                          columnCount={displayColumnCount}
-                          columnLabels={displayColumnLabels}
-                          selections={selections}
-                          disabled={isSelectionLocked}
-                          onToggle={handleCheckboxChange}
-                        />
-                      )}
-                    </tr>
-                  );
-                })
-              )
-            : rows.map((entry) => {
-                const isScratched = entry.status === 'SCRATCHED' || entry.status === 'EXCLUDED';
-                return (
-                  <tr
-                    key={entry.id}
-                    className={
-                      isScratched
-                        ? 'text-text-sub border-b border-gray-300 bg-red-50/50 line-through last:border-0'
-                        : 'border-b border-gray-300 transition-colors last:border-0 hover:bg-gray-50'
-                    }
-                  >
-                    <td className="px-2 py-2 text-center">
-                      <BracketBadge bracketNumber={entry.bracketNumber} />
-                    </td>
-                    <td className="px-2 py-2 text-center text-sm font-semibold">{entry.horseNumber}</td>
-                    <td className="px-2 py-2 text-sm font-semibold">
-                      {entry.horseName}
-                      {isScratched && (
-                        <span className="rounded-chip ml-1.5 inline-flex items-center bg-red-100 px-1.5 py-0.5 text-sm font-semibold text-red-600 no-underline">
-                          取消
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-2 py-2 text-center">
-                      <Badge variant="gender" label={getGenderAge(entry.horseGender, entry.horseAge)} />
-                    </td>
-                    <td className="px-2 py-2 text-center text-sm font-semibold tabular-nums">
-                      {isScratched ? (
-                        '-'
-                      ) : (
-                        <OddsValue
-                          value={odds?.winOdds?.[entry.horseNumber]?.toFixed(1) ?? '-.-'}
-                          delta={oddsDeltas[String(entry.horseNumber)]}
-                          version={oddsVersion}
-                        />
-                      )}
-                    </td>
-                    <PlaceOddsCell range={odds?.placeOdds?.[String(entry.horseNumber)]} isScratched={isScratched} />
-                    <PopularityCell rank={odds?.winPopularity?.[String(entry.horseNumber)]} isScratched={isScratched} />
-
-                    {selections.slice(0, displayColumnCount).map((selection, colIdx) => (
-                      <td key={colIdx} className="px-2 py-2 text-center">
-                        <Checkbox
-                          checked={!isScratched && selection.has(entry.horseNumber)}
-                          onCheckedChange={() => handleCheckboxChange(colIdx, entry.horseNumber)}
-                          disabled={isSelectionLocked || isScratched}
-                          aria-label={`${displayColumnLabels[colIdx] ?? ''} に${entry.horseName}(${entry.horseNumber}番)を選択`}
-                          className="data-[state=checked]:border-primary data-[state=checked]:bg-primary h-5 w-5"
-                        />
-                      </td>
-                    ))}
+                    )}
                   </tr>
-                );
-              })}
+                ))
+              )
+            : rows.map((entry) => (
+                <tr key={entry.id} className={entryRowClass(entry)}>
+                  <td className="px-1 py-2 text-center sm:px-2">
+                    <BracketBadge bracketNumber={entry.bracketNumber} />
+                  </td>
+                  <HorseCells
+                    entry={entry}
+                    odds={odds}
+                    delta={oddsDeltas[String(entry.horseNumber)]}
+                    version={oddsVersion}
+                    showPlaceOdds={showPlaceOdds}
+                  />
+                  <SelectionCells
+                    columnLabels={displayColumnLabels}
+                    selections={selections}
+                    value={entry.horseNumber}
+                    targetLabel={`${entry.horseName}(${entry.horseNumber}番)`}
+                    disabled={isSelectionLocked || isScratchedEntry(entry)}
+                    onToggle={handleCheckboxChange}
+                  />
+                </tr>
+              ))}
         </tbody>
       </TableShell>
       <BetSummaryFooter

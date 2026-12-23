@@ -1,4 +1,5 @@
 import { Button, NumericInput } from '@/shared/ui';
+import { cn } from '@/shared/utils/cn';
 import { Calculator, Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { NumericKeypad } from './numeric-keypad';
@@ -18,6 +19,12 @@ interface BetSummaryFooterProps {
   balanceLabel?: string;
 }
 
+/**
+ * 点数・合計・1点あたりの金額・残高と確定ボタン。
+ * 狭い画面では画面の下端に留まる 2 段の帯になり、馬を選びながら合計を見て確定できる。
+ * 受付終了後は操作できないため留めない。数字キーボードが開く狭い画面ではキーパッドのボタンを出さない。
+ * 帯を留めるため、呼び手は選択欄と同じ親の末尾に置く。
+ */
 export function BetSummaryFooter({
   betCount,
   totalAmount,
@@ -83,20 +90,25 @@ export function BetSummaryFooter({
   }, [showKeypad]);
 
   return (
-    <div className="rounded-surface border border-gray-200 bg-gray-50/50 p-4 md:p-6">
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-        <div className="grid grid-cols-2 gap-4 border-b border-gray-100 pb-4 lg:flex lg:items-center lg:gap-8 lg:border-none lg:pb-0">
-          <div className="flex flex-col gap-1 lg:items-start">
+    <div
+      className={cn(
+        'sm:rounded-surface pb-safe -mx-4 border-t border-gray-200 bg-white px-4 pt-2 sm:static sm:mx-0 sm:border sm:bg-gray-50/50 sm:p-4 md:p-6',
+        !isClosed && 'sticky bottom-0 z-30'
+      )}
+    >
+      <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-2 sm:flex sm:flex-col sm:items-stretch sm:gap-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="contents gap-4 border-b border-gray-100 pb-4 sm:grid sm:grid-cols-2 lg:flex lg:items-center lg:gap-8 lg:border-none lg:pb-0">
+          <div className="order-3 flex flex-col sm:order-none sm:gap-1 lg:items-start">
             <span className="text-text-sub text-sm">購入点数</span>
             <span className="text-primary text-xl font-semibold tabular-nums">{betCount}点</span>
           </div>
-          <div className="flex flex-col gap-1 lg:items-start">
+          <div className="order-4 flex flex-col sm:order-none sm:gap-1 lg:items-start">
             <span className="text-text-sub text-sm">合計金額</span>
             <span className="text-text-main text-xl font-semibold tabular-nums">
               {totalAmount.toLocaleString('ja-JP')}円
             </span>
           </div>
-          <div className="col-span-2 flex flex-col gap-2 lg:col-auto lg:flex-row lg:items-center lg:gap-3">
+          <div className="order-1 col-span-2 flex items-center gap-2 sm:order-none sm:flex-col sm:items-stretch lg:col-auto lg:flex-row lg:items-center lg:gap-3">
             <label htmlFor="bet-unit-amount" className="text-text-sub text-sm">
               1点あたり
             </label>
@@ -113,7 +125,7 @@ export function BetSummaryFooter({
                 suffix="00円"
                 onEnter={handleEnter}
               />
-              <div className="relative">
+              <div className="relative hidden sm:block">
                 <Button
                   type="button"
                   onClick={() => setShowKeypad(!showKeypad)}
@@ -148,8 +160,8 @@ export function BetSummaryFooter({
           </div>
         </div>
 
-        <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-between lg:justify-end">
-          <div className="flex flex-col items-center gap-1 sm:items-end">
+        <div className="contents items-center gap-4 sm:flex sm:justify-between lg:justify-end">
+          <div className="order-2 flex flex-col items-end sm:order-none sm:gap-1">
             <span className="text-text-sub text-sm">{balanceLabel}</span>
             <span className="text-sm font-semibold text-gray-600 tabular-nums">
               {balance.toLocaleString('ja-JP')}円
@@ -159,7 +171,7 @@ export function BetSummaryFooter({
             type="button"
             onClick={onSubmit}
             disabled={isClosed || isPending || betCount === 0 || totalAmount > balance}
-            className="h-12 w-full font-semibold sm:w-48"
+            className="order-5 h-12 px-6 font-semibold sm:order-none sm:w-48"
           >
             {isPending ? (
               <>

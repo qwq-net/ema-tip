@@ -43,8 +43,14 @@ export function LiveConnectionStatus({ status, className, showText = true }: Liv
 }
 
 /**
+ * 接続状態を右上へ固定する位置。広い画面ではヘッダーの 64px を避けて下に置く。
+ * 狭い画面では本文の見出しや選択欄に重なるため、ヘッダーの右の空きに載せる。
+ */
+export const LIVE_STATUS_POSITION = 'fixed top-3 right-[max(1rem,env(safe-area-inset-right))] z-50 sm:top-20 sm:z-40';
+
+/**
  * 黒地の丸いピルに接続状態を載せた表示。結果待機とランキングで画面右上に固定して使う。
- * fixed を渡すと自分で右上へ固定する。位置はヘッダーの 64px を避けて下にずらし、重なりを防ぐ。
+ * fixed を渡すと自分で右上へ固定する。位置は LIVE_STATUS_POSITION が持つ。
  */
 export function LiveStatusPill({
   status,
@@ -60,7 +66,7 @@ export function LiveStatusPill({
     <div
       className={cn(
         'flex items-center gap-2 rounded-full bg-black/80 px-4 py-2 shadow-lg backdrop-blur-sm',
-        fixed && 'fixed top-20 right-4 z-40',
+        fixed && LIVE_STATUS_POSITION,
         className
       )}
     >

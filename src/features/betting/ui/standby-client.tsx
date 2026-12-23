@@ -13,7 +13,7 @@ import { medalRankClass } from '@/shared/constants/rank-medal';
 import type { RaceStatus } from '@/shared/constants/status';
 import type { ConnectionStatus } from '@/shared/hooks/use-sse';
 import type { RaceResultItem } from '@/shared/lib/sse/types';
-import { Badge, Button, CardTitle, LiveStatusPill } from '@/shared/ui';
+import { Badge, Button, CardTitle, LIVE_STATUS_POSITION, LiveStatusPill } from '@/shared/ui';
 import { PageHeader } from '@/shared/ui/layout/page-header';
 import { getBracketColor } from '@/shared/utils/bracket';
 import { cn } from '@/shared/utils/cn';
@@ -113,17 +113,17 @@ interface LiveStatusBarProps {
   connectionStatus: ConnectionStatus;
 }
 
-/** 画面右上に固定する音声通知の切り替えと SSE 接続状態の表示。ヘッダーの 64px を避けて下に置く。 */
+/** 画面右上に固定する音声通知の切り替えと SSE 接続状態の表示。 */
 function LiveStatusBar({ isAudioEnabled, onToggleAudio, connectionStatus }: LiveStatusBarProps) {
   return (
-    <div className="fixed top-20 right-4 z-40 flex items-center gap-2">
+    <div className={cn('flex items-center gap-2', LIVE_STATUS_POSITION)}>
       <Button
         type="button"
         variant="ghost"
         size="icon"
         onClick={onToggleAudio}
         className={cn(
-          'h-8 w-8 rounded-full shadow-lg backdrop-blur-sm',
+          'h-10 w-10 rounded-full shadow-lg backdrop-blur-sm sm:h-8 sm:w-8',
           isAudioEnabled
             ? 'bg-turf-600 hover:bg-turf-700 text-white'
             : 'bg-gray-800/80 text-gray-400 hover:bg-gray-800/80 hover:text-white'

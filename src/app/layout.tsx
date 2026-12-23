@@ -1,5 +1,5 @@
 import { ClientLayoutWrapper } from '@/shared/ui/layout/client-layout-wrapper';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import NextTopLoader from 'nextjs-toploader';
 import { Toaster } from 'sonner';
 import './styles/globals.css';
@@ -16,6 +16,11 @@ export const metadata: Metadata = {
     index: false,
     follow: false,
   },
+};
+
+// cover にしないと env(safe-area-inset-*) が 0 になり、画面下端に留めた帯がホームバーと重なる
+export const viewport: Viewport = {
+  viewportFit: 'cover',
 };
 
 export default function RootLayout({

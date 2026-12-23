@@ -8,7 +8,7 @@ export { ConfirmDialog } from './confirm-dialog';
 export * from './dialog';
 export { EmptyState } from './empty-state';
 export * from './forms';
-export { LiveConnectionStatus, LiveStatusPill } from './live-connection-status';
+export { LIVE_STATUS_POSITION, LiveConnectionStatus, LiveStatusPill } from './live-connection-status';
 export { LogoMark } from './logo';
 export { NumericInput } from './numeric-input';
 export { Prose } from './prose';

@@ -167,6 +167,8 @@ body {
   font-feature-settings: 'palt' 1;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* viewport-fit=cover で画面の端まで描くため、横向きのときに切り欠きの下へ本文が潜らないようにする */
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
 }
 
 /* Tailwind v4 の preflight はボタンを cursor: default にするため、
@@ -194,10 +196,12 @@ body {
   .text-balance {
     text-wrap: balance;
   }
-  /* 画面下端に固定する要素の下パディング。ホームインジケーター分を確保しつつ最低 1rem を保つ */
-  .pb-safe {
-    padding-bottom: max(1rem, env(safe-area-inset-bottom));
-  }
+}
+
+/* 画面下端に固定する要素の下パディング。ホームインジケーター分を確保しつつ最低 1rem を保つ。
+   sm:p-4 のような幅の指定で上書きできるように、レイヤーへの直書きではなくユーティリティとして定義する */
+@utility pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 
 input,
