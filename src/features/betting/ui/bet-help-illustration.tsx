@@ -53,8 +53,16 @@ const TRIO_SCENE: Scene = {
   goalX: 200,
 };
 
-// 応援は単勝と同じ 1 頭の場面にし、横断幕で見分けられるようにする。幕に重なる奥の馬は置かない
-const SUPPORT_SCENE: Scene = { ...SINGLE_SCENE, others: [{ x: 206, y: 73, scale: 0.8 }] };
+// 応援は複勝と同じ並びで見せる。3着の札が長いため、ゴールの柱と奥の馬に重ならないよう右へ寄せる
+const SUPPORT_SCENE: Scene = {
+  runners: [
+    { x: 4, y: 66, scale: 0.8 },
+    { x: 94, y: 51, scale: 0.8 },
+    { x: 217, y: 68, scale: 0.8 },
+  ],
+  others: [{ x: 294, y: 38, scale: 0.66 }],
+  goalX: 200,
+};
 
 const SCENES = {
   [BET_TYPES.WIN]: SINGLE_SCENE,
@@ -71,8 +79,9 @@ const SCENES = {
 /** 馬の上に出す着順の札。x は札の中心、y は札の上端。 */
 function PlaceFlag({ x, y, label }: { x: number; y: number; label: string }) {
   // 半角の数字と空白は全角の半分の幅として数える
-  const halfWidthCount = label.replace(/[^\d ]/g, '').length;
-  const width = halfWidthCount * 8 + (label.length - halfWidthCount) * 14 + 12;
+  const digitCount = label.replace(/[^\d ]/g, '').length;
+  const letterCount = label.replace(/[^A-Z]/g, '').length;
+  const width = digitCount * 8 + letterCount * 11 + (label.length - digitCount - letterCount) * 14 + 12;
   return (
     <g className="fill-turf-800">
       <path d={`M${x - 4} ${y + 20.5} L${x} ${y + 27} L${x + 4} ${y + 20.5} Z`} />
@@ -123,17 +132,6 @@ function Goal({ x }: { x: number }) {
   );
 }
 
-function SupportBanner() {
-  return (
-    <>
-      <rect x="206" y="42" width="94" height="22" rx="2" strokeWidth="1.5" className="stroke-turf-600 fill-white" />
-      <text x="253" y="58" textAnchor="middle" fontSize="14" fontWeight="700" className="fill-turf-700">
-        がんばれ！
-      </text>
-    </>
-  );
-}
-
 /** 当たりの番号を枠の色で示すチップ。枠連は馬番と取り違えないように「枠」まで書く。 */
 function NumberChip({ number, isBracket }: { number: number; isBracket: boolean }) {
   const bracketNumber = isBracket
@@ -174,20 +172,25 @@ function WinningCombinations({ betType }: { betType: BetType }) {
   );
 }
 
-/** 応援の当たり。1着の馬では単勝と複勝の両方が当たることを、券種の名前を付けて示す。 */
+/** 応援の当たり。1着なら単勝と複勝の両方、2着と3着なら複勝だけが当たることを、券種ごとに分けて示す。 */
 function SupportWinnings() {
-  const [winner] = FINISHERS;
   return (
-    <span className="flex items-center gap-1">
-      {toBetTypes(SUPPORT_PURCHASE).map((betType, index) => (
-        <Fragment key={betType}>
-          {index > 0 && <span className="text-text-sub">と</span>}
+    <span className="flex items-center gap-3">
+      {toBetTypes(SUPPORT_PURCHASE).map((betType) => (
+        <span key={betType} className="flex items-center gap-1">
           <span className="text-text-main font-semibold">{BET_TYPE_LABELS[betType]}</span>
-          <NumberChip number={winner.horseNumber} isBracket={false} />
-        </Fragment>
+          <WinningCombinations betType={betType} />
+        </span>
       ))}
     </span>
   );
+}
+
+/** 着順の札に書く文言。枠連は当てる対象の枠番を添え、応援は1着でなくても複勝が当たることを伝える。 */
+function placeFlagLabel(purchaseType: PurchaseType, place: number, bracketNumber: number): string {
+  if (purchaseType === BET_TYPES.BRACKET_QUINELLA) return `${place}着 ${bracketNumber}枠`;
+  if (purchaseType === SUPPORT_PURCHASE && place > 1) return `${place}着でもOK`;
+  return `${place}着`;
 }
 
 /**
@@ -197,8 +200,6 @@ function SupportWinnings() {
  */
 export function BetHelpIllustration({ purchaseType }: { purchaseType: PurchaseType }) {
   const { runners, others, goalX } = SCENES[purchaseType];
-  const isBracket = purchaseType === BET_TYPES.BRACKET_QUINELLA;
-  const isSupport = purchaseType === SUPPORT_PURCHASE;
 
   const placed = runners.flatMap((placement, index) => {
     const finisher = FINISHERS[index];
@@ -210,7 +211,6 @@ export function BetHelpIllustration({ purchaseType }: { purchaseType: PurchaseTy
     <figure className="rounded-control overflow-hidden ring-1 ring-gray-200">
       <svg viewBox="0 0 320 134" role="img" aria-label={`${results}でゴールする場面`} className="block w-full">
         <Course />
-        {isSupport && <SupportBanner />}
         <Goal x={goalX} />
         {others.map((placement) => (
           <BetHelpHorse key={placement.x} {...placement} />
@@ -223,13 +223,13 @@ export function BetHelpIllustration({ purchaseType }: { purchaseType: PurchaseTy
             key={place}
             x={placement.x + 40.5 * placement.scale}
             y={placement.y - 28}
-            label={isBracket ? `${place}着 ${finisher.bracketNumber}枠` : `${place}着`}
+            label={placeFlagLabel(purchaseType, place, finisher.bracketNumber)}
           />
         ))}
       </svg>
       <figcaption className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 bg-gray-50 px-2 py-2.5 text-sm">
         <span className="text-text-sub">この場合の当たり</span>
-        {isSupport ? <SupportWinnings /> : <WinningCombinations betType={purchaseType} />}
+        {purchaseType === SUPPORT_PURCHASE ? <SupportWinnings /> : <WinningCombinations betType={purchaseType} />}
       </figcaption>
     </figure>
   );
