@@ -1,13 +1,14 @@
 'use client';
 
 import type { BetType } from '@/entities/bet';
-import { BET_TYPE_DESCRIPTIONS, BET_TYPE_LABELS, BET_TYPES, getValidBetCombinations } from '@/entities/bet';
+import { BET_TYPE_LABELS, BET_TYPES, getValidBetCombinations } from '@/entities/bet';
 import { useRaceOdds as useRaceOddsData } from '@/features/betting';
 import { placeBets } from '@/features/betting/actions';
 import { useBetSelections } from '@/features/betting/hooks/use-bet-selections';
 import { formatRemainingTime, useRaceTimer } from '@/features/betting/hooks/use-race-timer';
 import type { getRaceOdds } from '@/features/betting/logic/odds';
 import { getBetTypeColumnLabels } from '@/features/betting/model/bet-types';
+import { BetHelpDialog } from '@/features/betting/ui/bet-help-dialog';
 import { BetSummaryFooter } from '@/features/betting/ui/bet-summary-footer';
 import { BetTypeSelector } from '@/features/betting/ui/bet-type-selector';
 import { GuaranteedOddsDialog } from '@/features/betting/ui/guaranteed-odds-dialog';
@@ -302,41 +303,34 @@ function PopularityHelp() {
   );
 }
 
-interface OddsHeaderInfoProps {
+interface OddsStatusProps {
   fixedOddsMode: boolean;
   updatedAt: Date | string | null | undefined;
   oddsVersion: number;
-  guaranteedOdds?: Record<string, number> | null | undefined;
 }
 
 /**
- * 出馬表の上に置くオッズの状態表示。固定オッズのレースでは Netkeiba 由来である旨だけを出す。
- * 変動オッズでは最終更新時刻と、保証オッズの内訳を開くボタンを並べる。
+ * 出馬表のすぐ上に置くオッズの状態表示。固定オッズのレースでは Netkeiba 由来である旨を、
+ * 変動オッズでは最終更新時刻を出す。まだ 1 件も購入がなければ何も出さない。
  */
-function OddsHeaderInfo({ fixedOddsMode, updatedAt, oddsVersion, guaranteedOdds }: OddsHeaderInfoProps) {
+function OddsStatus({ fixedOddsMode, updatedAt, oddsVersion }: OddsStatusProps) {
   if (fixedOddsMode) {
     return (
-      <span className="text-primary flex w-full items-center justify-end gap-1 text-sm font-semibold sm:w-auto">
+      <span className="text-primary flex items-center gap-1 text-sm font-semibold">
         <Lock className="h-3.5 w-3.5" />
         Netkeibaオッズ（固定）
       </span>
     );
   }
 
+  if (!updatedAt) return null;
+
   return (
-    <div className="flex w-full items-center justify-end gap-3 sm:w-auto">
-      {updatedAt && (
-        // key と点灯クラスで SSE 更新のたびにブランド緑からグレーへ減衰再生する。初期表示では点灯しない
-        <span
-          key={oddsVersion}
-          className={cn('text-text-sub text-right text-sm', oddsVersion > 0 && 'animate-stamp-flash')}
-        >
-          オッズ最終更新:{' '}
-          <FormattedDate date={updatedAt} options={{ hour: '2-digit', minute: '2-digit', second: '2-digit' }} />
-        </span>
-      )}
-      <GuaranteedOddsDialog guaranteedOdds={guaranteedOdds} />
-    </div>
+    // key と点灯クラスで SSE 更新のたびにブランド緑からグレーへ減衰再生する。初期表示では点灯しない
+    <span key={oddsVersion} className={cn('text-text-sub text-sm', oddsVersion > 0 && 'animate-stamp-flash')}>
+      オッズ最終更新:{' '}
+      <FormattedDate date={updatedAt} options={{ hour: '2-digit', minute: '2-digit', second: '2-digit' }} />
+    </span>
   );
 }
 
@@ -540,131 +534,140 @@ export function BetTable({
           このレースで購入できるのは {allowedBetTypes.map((t) => BET_TYPE_LABELS[t]).join('・')} です
         </div>
       )}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <BetTypeSelector betType={betType} onBetTypeChange={handleBetTypeChange} allowedBetTypes={allowedBetTypes} />
-        <OddsHeaderInfo
-          fixedOddsMode={fixedOddsMode}
-          updatedAt={odds?.updatedAt}
-          oddsVersion={oddsVersion}
-          guaranteedOdds={guaranteedOdds}
-        />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-text-sub text-sm">{BET_TYPE_DESCRIPTIONS[betType]}</p>
-        {/* 単勝・複勝では無効化して見せたままにする。券種切替のたびに消すと行の高さが変わり
-            レイアウトシフトが起きるため、券種セレクタの許可外表示と同じく非表示にはしない */}
-        <div role="group" aria-label="買い方" className="flex gap-0.5 rounded-full bg-gray-100 p-1">
-          {(
-            [
-              { label: '通常', value: false },
-              { label: 'ボックス', value: true },
-            ] as const
-          ).map(({ label, value }) => (
-            <button
-              key={label}
-              type="button"
-              aria-pressed={isBoxView === value}
-              disabled={isClosed || isPending || columnCount < 2}
-              onClick={() => handleBoxModeChange(value)}
-              className={cn(
-                'rounded-full px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-50 sm:py-1',
-                isBoxView === value ? 'bg-primary text-white' : 'text-text-sub enabled:hover:text-text-main'
-              )}
-            >
-              {label}
-            </button>
-          ))}
+      <div className="space-y-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <BetTypeSelector betType={betType} onBetTypeChange={handleBetTypeChange} allowedBetTypes={allowedBetTypes} />
+          <div className="flex shrink-0 items-center justify-end gap-2">
+            <BetHelpDialog />
+            {!fixedOddsMode && <GuaranteedOddsDialog guaranteedOdds={guaranteedOdds} />}
+          </div>
         </div>
-      </div>
-      {/* 騎手は意図的に表示しない。ゲーム内の予想への影響が薄く、レース登録の運用負担を増やさないため */}
-      <TableShell
-        className="text-left text-sm max-sm:border-separate max-sm:border-spacing-0 sm:min-w-max"
-        fitsNarrowScreen
-      >
-        <thead className="bg-gray-50 max-sm:sticky max-sm:top-16 max-sm:z-10">
-          <tr className="border-b border-gray-200 max-sm:*:border-b max-sm:*:border-gray-200">
-            <th className="px-1 py-2 text-center text-sm font-semibold whitespace-nowrap sm:px-2">
-              枠<span className="hidden sm:inline">番</span>
-            </th>
-            <th className="px-1 py-2 text-center text-sm font-semibold whitespace-nowrap sm:px-2">
-              <span className="hidden sm:inline">馬</span>番
-            </th>
-            <th className="px-1 py-2 text-sm font-semibold whitespace-nowrap sm:px-2">馬名</th>
-            <th className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap sm:table-cell">性齢</th>
-            <th className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap sm:table-cell">
-              単勝オッズ
-            </th>
-            <th className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap sm:table-cell">
-              複勝オッズ
-            </th>
-            <th className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap sm:table-cell">
-              <span className="inline-flex items-center gap-0.5">
-                人気
-                <PopularityHelp />
-              </span>
-            </th>
-            {displayColumnLabels.map((label, i) => (
-              <th key={i} className="px-0.5 py-2 text-center text-sm font-semibold whitespace-nowrap sm:px-2">
-                <SelectionHeading label={label} />
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {isBracketType
-            ? Object.entries(bracketGroups).map(([bracket, bracketEntries]) =>
-                bracketEntries.map((entry, idx) => (
-                  <tr key={entry.id} className={entryRowClass(entry)}>
-                    {idx === 0 && (
-                      <td className="px-1 text-center align-middle sm:px-2" rowSpan={bracketEntries.length}>
-                        <BracketBadge bracketNumber={Number(bracket)} />
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <OddsStatus fixedOddsMode={fixedOddsMode} updatedAt={odds?.updatedAt} oddsVersion={oddsVersion} />
+            {/* 単勝・複勝では無効化して見せたままにする。券種切替のたびに消すと行の高さが変わり
+            レイアウトシフトが起きるため、券種セレクタの許可外表示と同じく非表示にはしない */}
+            <div
+              role="group"
+              aria-label="買い方"
+              className="ml-auto flex shrink-0 gap-0.5 rounded-full bg-gray-100 p-0.5"
+            >
+              {(
+                [
+                  { label: '通常', value: false },
+                  { label: 'ボックス', value: true },
+                ] as const
+              ).map(({ label, value }) => (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={isBoxView === value}
+                  disabled={isClosed || isPending || columnCount < 2}
+                  onClick={() => handleBoxModeChange(value)}
+                  className={cn(
+                    // 見た目を低く保ったまま指で押せるように、狭い画面では押せる範囲だけを上下へ広げる
+                    'relative rounded-full px-2.5 py-1 text-sm font-semibold transition-colors disabled:opacity-50 max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:-inset-y-2 sm:py-0.5',
+                    isBoxView === value ? 'bg-primary text-white' : 'text-text-sub enabled:hover:text-text-main'
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {/* 騎手は意図的に表示しない。ゲーム内の予想への影響が薄く、レース登録の運用負担を増やさないため */}
+          <TableShell
+            className="text-left text-sm max-sm:border-separate max-sm:border-spacing-0 sm:min-w-max"
+            fitsNarrowScreen
+          >
+            <thead className="bg-gray-50 max-sm:sticky max-sm:top-16 max-sm:z-10">
+              <tr className="border-b border-gray-200 max-sm:*:border-b max-sm:*:border-gray-200">
+                <th className="px-1 py-2 text-center text-sm font-semibold whitespace-nowrap sm:px-2">
+                  枠<span className="hidden sm:inline">番</span>
+                </th>
+                <th className="px-1 py-2 text-center text-sm font-semibold whitespace-nowrap sm:px-2">
+                  <span className="hidden sm:inline">馬</span>番
+                </th>
+                <th className="px-1 py-2 text-sm font-semibold whitespace-nowrap sm:px-2">馬名</th>
+                <th className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap sm:table-cell">
+                  性齢
+                </th>
+                <th className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap sm:table-cell">
+                  単勝オッズ
+                </th>
+                <th className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap sm:table-cell">
+                  複勝オッズ
+                </th>
+                <th className="hidden px-2 py-2 text-center text-sm font-semibold whitespace-nowrap sm:table-cell">
+                  <span className="inline-flex items-center gap-0.5">
+                    人気
+                    <PopularityHelp />
+                  </span>
+                </th>
+                {displayColumnLabels.map((label, i) => (
+                  <th key={i} className="px-0.5 py-2 text-center text-sm font-semibold whitespace-nowrap sm:px-2">
+                    <SelectionHeading label={label} />
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {isBracketType
+                ? Object.entries(bracketGroups).map(([bracket, bracketEntries]) =>
+                    bracketEntries.map((entry, idx) => (
+                      <tr key={entry.id} className={entryRowClass(entry)}>
+                        {idx === 0 && (
+                          <td className="px-1 text-center align-middle sm:px-2" rowSpan={bracketEntries.length}>
+                            <BracketBadge bracketNumber={Number(bracket)} />
+                          </td>
+                        )}
+                        <HorseCells
+                          entry={entry}
+                          odds={odds}
+                          delta={oddsDeltas[String(entry.horseNumber)]}
+                          version={oddsVersion}
+                          showPlaceOdds={showPlaceOdds}
+                        />
+                        {idx === 0 && (
+                          <SelectionCells
+                            columnLabels={displayColumnLabels}
+                            selections={selections}
+                            value={Number(bracket)}
+                            targetLabel={`枠${bracket}`}
+                            disabled={isSelectionLocked}
+                            rowSpan={bracketEntries.length}
+                            onToggle={handleCheckboxChange}
+                          />
+                        )}
+                      </tr>
+                    ))
+                  )
+                : rows.map((entry) => (
+                    <tr key={entry.id} className={entryRowClass(entry)}>
+                      <td className="px-1 py-2 text-center sm:px-2">
+                        <BracketBadge bracketNumber={entry.bracketNumber} />
                       </td>
-                    )}
-                    <HorseCells
-                      entry={entry}
-                      odds={odds}
-                      delta={oddsDeltas[String(entry.horseNumber)]}
-                      version={oddsVersion}
-                      showPlaceOdds={showPlaceOdds}
-                    />
-                    {idx === 0 && (
+                      <HorseCells
+                        entry={entry}
+                        odds={odds}
+                        delta={oddsDeltas[String(entry.horseNumber)]}
+                        version={oddsVersion}
+                        showPlaceOdds={showPlaceOdds}
+                      />
                       <SelectionCells
                         columnLabels={displayColumnLabels}
                         selections={selections}
-                        value={Number(bracket)}
-                        targetLabel={`枠${bracket}`}
-                        disabled={isSelectionLocked}
-                        rowSpan={bracketEntries.length}
+                        value={entry.horseNumber}
+                        targetLabel={`${entry.horseName}(${entry.horseNumber}番)`}
+                        disabled={isSelectionLocked || isScratchedEntry(entry)}
                         onToggle={handleCheckboxChange}
                       />
-                    )}
-                  </tr>
-                ))
-              )
-            : rows.map((entry) => (
-                <tr key={entry.id} className={entryRowClass(entry)}>
-                  <td className="px-1 py-2 text-center sm:px-2">
-                    <BracketBadge bracketNumber={entry.bracketNumber} />
-                  </td>
-                  <HorseCells
-                    entry={entry}
-                    odds={odds}
-                    delta={oddsDeltas[String(entry.horseNumber)]}
-                    version={oddsVersion}
-                    showPlaceOdds={showPlaceOdds}
-                  />
-                  <SelectionCells
-                    columnLabels={displayColumnLabels}
-                    selections={selections}
-                    value={entry.horseNumber}
-                    targetLabel={`${entry.horseName}(${entry.horseNumber}番)`}
-                    disabled={isSelectionLocked || isScratchedEntry(entry)}
-                    onToggle={handleCheckboxChange}
-                  />
-                </tr>
-              ))}
-        </tbody>
-      </TableShell>
+                    </tr>
+                  ))}
+            </tbody>
+          </TableShell>
+        </div>
+      </div>
       <BetSummaryFooter
         betCount={betCount}
         totalAmount={totalAmount}

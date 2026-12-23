@@ -78,6 +78,15 @@ test('登録から購入、切断を挟んだ結果確認まで iPhone で操作
     }
   });
 
+  await test.step('買い方ヘルプが、送らずに最後まで読める', async () => {
+    await page.goto(`/races/${fx.raceId}`);
+    await page.getByRole('button', { name: '買い方ヘルプ' }).tap();
+    const help = page.getByRole('dialog', { name: '買い方ヘルプ' });
+    await expectFullyInViewport(help.getByText('選んだ馬の組み合わせをすべて買います'));
+    await help.getByRole('button', { name: '閉じる' }).tap();
+    await expect(help).toBeHidden();
+  });
+
   await test.step('選択列が最も多い3連単でも、横に送らず全列を選べる', async () => {
     await page.goto(`/races/${fx.raceId}`);
     await page.getByRole('button', { name: '3連単', exact: true }).tap();
