@@ -53,21 +53,10 @@ const TRIO_SCENE: Scene = {
   goalX: 200,
 };
 
-// 応援は複勝と同じ並びで見せる。3着の札が長いため、ゴールの柱と奥の馬に重ならないよう右へ寄せる
-const SUPPORT_SCENE: Scene = {
-  runners: [
-    { x: 4, y: 66, scale: 0.8 },
-    { x: 94, y: 51, scale: 0.8 },
-    { x: 217, y: 68, scale: 0.8 },
-  ],
-  others: [{ x: 294, y: 38, scale: 0.66 }],
-  goalX: 200,
-};
-
 const SCENES = {
   [BET_TYPES.WIN]: SINGLE_SCENE,
   [BET_TYPES.PLACE]: TRIO_SCENE,
-  [SUPPORT_PURCHASE]: SUPPORT_SCENE,
+  [SUPPORT_PURCHASE]: SINGLE_SCENE,
   [BET_TYPES.BRACKET_QUINELLA]: PAIR_SCENE,
   [BET_TYPES.QUINELLA]: PAIR_SCENE,
   [BET_TYPES.WIDE]: TRIO_SCENE,
@@ -76,19 +65,35 @@ const SCENES = {
   [BET_TYPES.TRIFECTA]: TRIO_SCENE,
 } satisfies Record<PurchaseType, Scene>;
 
-/** 馬の上に出す着順の札。x は札の中心、y は札の上端。 */
-function PlaceFlag({ x, y, label }: { x: number; y: number; label: string }) {
-  // 半角の数字と空白は全角の半分の幅として数える
-  const digitCount = label.replace(/[^\d ]/g, '').length;
-  const letterCount = label.replace(/[^A-Z]/g, '').length;
-  const width = digitCount * 8 + letterCount * 11 + (label.length - digitCount - letterCount) * 14 + 12;
+/** 札の文字が占める幅。数字と空白は全角の半分ほど、英大文字はその中間の幅として数える。 */
+function flagTextWidth(line: string): number {
+  const digitCount = line.replace(/[^\d ]/g, '').length;
+  const letterCount = line.replace(/[^A-Z]/g, '').length;
+  return digitCount * 8 + letterCount * 11 + (line.length - digitCount - letterCount) * 14;
+}
+
+/** 馬の上に出す着順の札。x と y は下向きの先端の位置で、行が増えると上へ伸びる。 */
+function PlaceFlag({ x, y, lines }: { x: number; y: number; lines: string[] }) {
+  const width = Math.max(...lines.map(flagTextWidth)) + 12;
+  const height = 4 + lines.length * 17;
+  const top = y - 6 - height;
   return (
     <g className="fill-turf-800">
-      <path d={`M${x - 4} ${y + 20.5} L${x} ${y + 27} L${x + 4} ${y + 20.5} Z`} />
-      <rect x={x - width / 2} y={y} width={width} height="21" rx="4" />
-      <text x={x} y={y + 15.6} textAnchor="middle" fontSize="14" fontWeight="700" className="fill-white">
-        {label}
-      </text>
+      <path d={`M${x - 4} ${y - 6.5} L${x} ${y} L${x + 4} ${y - 6.5} Z`} />
+      <rect x={x - width / 2} y={top} width={width} height={height} rx="4" />
+      {lines.map((line, index) => (
+        <text
+          key={line}
+          x={x}
+          y={top + 15.6 + index * 17}
+          textAnchor="middle"
+          fontSize="14"
+          fontWeight="700"
+          className="fill-white"
+        >
+          {line}
+        </text>
+      ))}
     </g>
   );
 }
@@ -172,25 +177,27 @@ function WinningCombinations({ betType }: { betType: BetType }) {
   );
 }
 
-/** 応援の当たり。1着なら単勝と複勝の両方、2着と3着なら複勝だけが当たることを、券種ごとに分けて示す。 */
+/** 応援の当たり。1着の馬では単勝と複勝の両方が当たることを、券種の名前を付けて示す。 */
 function SupportWinnings() {
+  const [winner] = FINISHERS;
   return (
-    <span className="flex items-center gap-3">
-      {toBetTypes(SUPPORT_PURCHASE).map((betType) => (
-        <span key={betType} className="flex items-center gap-1">
+    <span className="flex items-center gap-1">
+      {toBetTypes(SUPPORT_PURCHASE).map((betType, index) => (
+        <Fragment key={betType}>
+          {index > 0 && <span className="text-text-sub">と</span>}
           <span className="text-text-main font-semibold">{BET_TYPE_LABELS[betType]}</span>
-          <WinningCombinations betType={betType} />
-        </span>
+          <NumberChip number={winner.horseNumber} isBracket={false} />
+        </Fragment>
       ))}
     </span>
   );
 }
 
-/** 着順の札に書く文言。枠連は当てる対象の枠番を添え、応援は1着でなくても複勝が当たることを伝える。 */
-function placeFlagLabel(purchaseType: PurchaseType, place: number, bracketNumber: number): string {
-  if (purchaseType === BET_TYPES.BRACKET_QUINELLA) return `${place}着 ${bracketNumber}枠`;
-  if (purchaseType === SUPPORT_PURCHASE && place > 1) return `${place}着でもOK`;
-  return `${place}着`;
+/** 着順の札に書く文言を行ごとに返す。枠連は当てる対象の枠番を添え、応援は同じ馬が2着や3着でも複勝が当たることを添える。 */
+function placeFlagLines(purchaseType: PurchaseType, place: number, bracketNumber: number): string[] {
+  if (purchaseType === BET_TYPES.BRACKET_QUINELLA) return [`${place}着 ${bracketNumber}枠`];
+  if (purchaseType === SUPPORT_PURCHASE) return [`${place}着`, '2・3着でもOK'];
+  return [`${place}着`];
 }
 
 /**
@@ -222,8 +229,8 @@ export function BetHelpIllustration({ purchaseType }: { purchaseType: PurchaseTy
           <PlaceFlag
             key={place}
             x={placement.x + 40.5 * placement.scale}
-            y={placement.y - 28}
-            label={placeFlagLabel(purchaseType, place, finisher.bracketNumber)}
+            y={placement.y - 1}
+            lines={placeFlagLines(purchaseType, place, finisher.bracketNumber)}
           />
         ))}
       </svg>
