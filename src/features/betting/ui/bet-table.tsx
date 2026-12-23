@@ -474,10 +474,12 @@ export function BetTable({
       <LiveStatusPill status={connectionStatus} fixed />
       {isClosed && (
         <Alert variant="error" icon={AlertCircle}>
-          このレースは受付を終了しました。現在、馬券を購入することはできません。
-          <Link href={`/races/${raceId}/standby`} className="ml-2 font-semibold underline underline-offset-2">
-            購入馬券確認・結果待機で結果を待つ
-          </Link>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
+            このレースは受付を終了しました。現在、馬券を購入することはできません。
+            <Link href={`/races/${raceId}/standby`} className="font-semibold underline underline-offset-2 sm:ml-2">
+              購入馬券確認・結果待機で結果を待つ
+            </Link>
+          </div>
         </Alert>
       )}
       {!isClosed && remainingMs !== null && (
