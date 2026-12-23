@@ -78,11 +78,24 @@ test('登録から購入、切断を挟んだ結果確認まで iPhone で操作
     }
   });
 
-  await test.step('買い方ヘルプが、送らずに最後まで読める', async () => {
+  await test.step('買い方ヘルプが選択中の券種から開き、切り替えても送らずに読める', async () => {
     await page.goto(`/races/${fx.raceId}`);
+    await page.getByRole('button', { name: 'ワイド', exact: true }).tap();
     await page.getByRole('button', { name: '買い方ヘルプ' }).tap();
     const help = page.getByRole('dialog', { name: '買い方ヘルプ' });
-    await expectFullyInViewport(help.getByText('選んだ馬の組み合わせをすべて買います'));
+    const boxDescription = help.getByText('選んだ馬の組み合わせをすべて買います');
+    await expect(help.getByRole('button', { name: 'ワイド', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    // ワイドは当たりの数が最も多く、説明が縦に最も長くなる
+    await expectFullyInViewport(boxDescription);
+
+    // 通常とボックスの説明は、その切り替えが使える券種だけに出す。高さが変わってもボタンは動かさない
+    const winButton = help.getByRole('button', { name: '単勝', exact: true });
+    const before = await winButton.boundingBox();
+    await winButton.tap();
+    await expect(boxDescription).toBeHidden();
+    await expect(help.getByRole('img', { name: '5番が1着でゴールする場面' })).toBeVisible();
+    expect(await winButton.boundingBox()).toEqual(before);
+
     await help.getByRole('button', { name: '閉じる' }).tap();
     await expect(help).toBeHidden();
   });

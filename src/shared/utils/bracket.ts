@@ -18,6 +18,22 @@ export function getBracketColor(bracketNumber: number | null): string {
   return color ?? 'bg-gray-100 text-text-sub';
 }
 
+const BRACKET_FILLS = [
+  { surface: 'fill-white', text: 'fill-black' },
+  { surface: 'fill-black', text: 'fill-white' },
+  { surface: 'fill-red-600', text: 'fill-white' },
+  { surface: 'fill-blue-600', text: 'fill-white' },
+  { surface: 'fill-yellow-400', text: 'fill-black' },
+  { surface: 'fill-green-600', text: 'fill-white' },
+  { surface: 'fill-orange-500', text: 'fill-white' },
+  { surface: 'fill-pink-400', text: 'fill-white' },
+] as const;
+
+/** SVG の中で枠番を塗るための配色クラスを返す。getBracketColor と同じ色で、面と、その上に載せる文字の組になる */
+export function getBracketFill(bracketNumber: number): { surface: string; text: string } {
+  return BRACKET_FILLS[bracketNumber - 1] ?? { surface: 'fill-gray-100', text: 'fill-gray-500' };
+}
+
 export function calculateBracketNumber(horseNumber: number, totalHorses: number): number {
   if (totalHorses <= 8) return horseNumber;
 

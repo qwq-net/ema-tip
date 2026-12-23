@@ -556,7 +556,7 @@ export function BetTable({
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <BetTypeSelector betType={betType} onBetTypeChange={handleBetTypeChange} allowedBetTypes={allowedBetTypes} />
           <div className="flex shrink-0 items-center justify-end gap-2">
-            <BetHelpDialog />
+            <BetHelpDialog purchaseType={betType} />
             {!fixedOddsMode && <GuaranteedOddsDialog guaranteedOdds={guaranteedOdds} />}
           </div>
         </div>
