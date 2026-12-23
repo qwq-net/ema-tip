@@ -129,8 +129,8 @@
   --animate-odds-down: odds-down 3s ease-out both;
   --animate-stamp-flash: stamp-flash 2s ease-out both;
 
-  /* 次に押してほしい操作を 1 つだけ示す鼓動。2 回打って休む拍に合わせ、ブランド緑の輪が外へ広がって消える。
-     同じ画面で 2 か所以上に使わない。大きさは transform で変えるため、周りの配置は動かない。
+  /* 次に押してほしい操作を 1 つだけ示す鼓動。ブランド緑の輪が外へ広がって消え、少し休んで繰り返す。
+     ボタン自体の大きさは変えない。同じ画面で 2 か所以上に使わない。
      視差効果減の設定では全体既定により止まる。動きがなくても伝わるよう、塗りつぶしの色と併せて使う */
   --animate-heartbeat: heartbeat 1.8s ease-in-out infinite;
 
@@ -152,21 +152,10 @@
   }
   @keyframes heartbeat {
     0% {
-      transform: scale(1);
       box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-primary) 50%, transparent);
-    }
-    14% {
-      transform: scale(1.035);
-    }
-    28% {
-      transform: scale(1);
-    }
-    42% {
-      transform: scale(1.035);
     }
     70%,
     100% {
-      transform: scale(1);
       box-shadow: 0 0 0 10px transparent;
     }
   }
