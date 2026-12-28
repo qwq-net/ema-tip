@@ -1,86 +1,33 @@
-# えまちっぷ (ema-tip)
+# えまちっぷ
 
-## 概要
-
-Winning Post などのプレイデータをもとに、仲間内で仮想の競馬・馬券を楽しむためのWebアプリです。
+Winning Post などのプレイデータをもとに、仲間内で仮想の競馬と馬券を楽しむための Web アプリです。実際のお金は使用しません。
 
 ![出馬表で1着から3着の馬を選んで馬券を購入し、結果発表で的中して払戻が付く様子](assets/demo.gif)
 
-## 技術スタック
+## 起動方法
 
-- Framework: Next.js (App Router)
-- Database: PostgreSQL + Drizzle ORM
-- Session / Cache: Redis
-- Styling: Tailwind CSS v4
-- Auth: Auth.js (Discord OAuth)
-- Testing: Vitest
-- Infrastructure: Docker Compose + Cloudflare Tunnel
-
-## 推奨環境
-
-- OS: Ubuntu
-- vCPU: 2+
-- MEMORY: 4GB+
-
-## 開発環境セットアップ
-
-前提: Docker と [Task](https://taskfile.dev/) がインストールされていること。
+Docker と [Task](https://taskfile.dev/) が必要です。
 
 1. `.env.sample` をコピーして `.env` を作成し、必要な値を設定します。
-2. コンテナを起動します。Next.js アプリ、PostgreSQL、Redis が立ち上がります。
+2. `task up` でコンテナを起動します。
+3. 初回のみ `task db:setup` でデータベースを準備します。
 
-   ```bash
-   task up
-   ```
+起動後は `http://localhost:3000` で利用できます。コマンドの一覧は `task --list` で確認できます。
 
-3. 初回起動時やリセット時はデータベースをセットアップします。
+本番環境、外部公開、マスタデータ、管理者の設定は [運用](docs/operations.md) を参照してください。
 
-   ```bash
-   task db:setup
-   ```
+## 開発者向け
 
-利用可能なコマンドの一覧は `task --list` で確認できます。コンテナ内で任意の pnpm コマンドを実行したい場合は `task run -- <コマンド>` を使います。
+Next.js の App Router で実装しています。データベースは PostgreSQL と Drizzle ORM、セッションとキャッシュは Redis、認証は Auth.js を使用しています。
 
-### Cloudflare Tunnel による外部公開と実機確認
+ソースコードは Feature-Sliced Design に基づいて分割しています。
 
-Cloudflare Zero Trust でトンネルを作成し、`.env` に `TUNNEL_TOKEN` を設定すると、`task up` で `tunnel` コンテナも起動して外部からアクセスできます。トンネルの稼働状況は `task logs:tunnel` で確認します。
+| 場所           | 内容                                          |
+| -------------- | --------------------------------------------- |
+| `src/app`      | ページと API ルート                           |
+| `src/widgets`  | 複数の機能を組み合わせた画面の部品            |
+| `src/features` | 馬券の購入、ランキング、管理画面などの機能    |
+| `src/entities` | 払戻の計算など、対象ごとのデータと処理        |
+| `src/shared`   | 共通の UI、ユーティリティ、データベース、設定 |
 
-## シードデータ
-
-マスタデータは以下のJSONで管理しています。変更後は `task db:seed` で反映します。
-
-- `src/shared/db/seeds/venues.json`: 競馬場マスタ
-- `src/shared/db/seeds/races.json`: レース定義マスタ
-- `src/shared/db/seeds/horses.json`: 馬マスタ
-
-ユーザーロールの変更は `task db:role -- --user=<username>` で行います。
-
-管理者は Discord の固有 ID から自動で付与できます。管理画面の Discord管理者ID に登録した ID で初めてログインした人が管理者になります。登録済みの利用者の役割は変わらないため、その場合はユーザー管理から変更します。初期値は `src/shared/db/seed.ts` にあり、マスタのみのシードでも投入されます。
-
-## 本番環境での実行
-
-本番は Proxmox VM 上の Docker で運用し、Cloudflare Tunnel 経由で公開します。`.env` に `TUNNEL_TOKEN` を設定した上で、VM上で以下を実行します。
-
-```bash
-task prod:up       # 起動・更新
-task prod:migrate  # スキーマ変更時のみ実行するDBマイグレーション
-task prod:down     # 停止
-```
-
-### アーキテクチャメモ: Cloudflare環境下でのSSE
-
-Cloudflare を経由する通信は、100秒間無通信が続くと HTTP 524 として強制切断されます。本アプリはリアルタイム通信にSSEを使うため、以下の対策を実装済みです。
-
-1. Keep-Alive Ping: サーバー側の `src/app/api/events/race-status/route.ts` から約30秒間隔で ping を送信。
-2. 自動再接続: クライアントの `src/shared/hooks/use-sse.ts` で40秒以上 ping がない場合はソケットを破棄して再接続。
-
-SSE接続のタイムアウトが問題になる場合は、該当ファイルのパラメータを調整してください。
-
-## ディレクトリ構成
-
-Feature-Sliced Design (FSD) をベースにしています。
-
-- `src/app`: App Router のページとAPIルート
-- `src/features`: betting, economy, ranking, admin などの機能モジュール
-- `src/entities`: bet の払戻・オッズ計算などのドメインモデルとロジック
-- `src/shared`: 共有UI・ユーティリティ・DB・設定
+変更後は `task check` で Lint、型、フォーマットを検査し、`task test` でテストを実行します。
