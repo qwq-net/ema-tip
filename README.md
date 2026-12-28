@@ -4,6 +4,8 @@
 
 Winning Post などのプレイデータをもとに、仲間内で仮想の競馬・馬券を楽しむためのWebアプリです。
 
+![出馬表で1着から3着の馬を選んで馬券を購入し、結果発表で的中して払戻が付く様子](assets/demo.gif)
+
 ## 技術スタック
 
 - Framework: Next.js (App Router)
